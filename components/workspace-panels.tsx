@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { Pagination, usePagination } from "./pagination";
 import { QuizLibrary } from "./quiz-library";
 import { Plus, ArrowUpRight, BookOpen, Radio, Trophy, Users, ArrowRight } from "lucide-react";
 import { api, useResource, type Me } from "@/lib/client";
@@ -16,6 +17,12 @@ import { DashboardInsights } from "./dashboard-insights";
 import { PreferencesPanel } from "./preferences-panel";
 
 type DashboardData = {
+  pagination: {
+    attemptPage: number;
+    gamePage: number;
+    attemptTotal: number;
+    gameTotal: number;
+  } | null;
   quizzes: {
     id: string;
     title: string;
@@ -50,7 +57,13 @@ const gameLabels: Record<string, string> = {
 };
 
 export function Dashboard({ me, view }: { me: Me; view: string }) {
-  const { data, error } = useResource<DashboardData>("dashboard");
+  const [attemptPage, setAttemptPage] = useState(1);
+  const [gamePage, setGamePage] = useState(1);
+  const { data, error } = useResource<DashboardData>(
+    view === "history" ? `history?attemptPage=${attemptPage}&gamePage=${gamePage}` : "dashboard",
+  );
+  const attemptPages = usePagination(data?.attempts.length ?? 0);
+  const gamePages = usePagination(data?.games.length ?? 0);
   if (error) return <p className="error">{error}</p>;
   if (!data) return <p className="loading">Ładujemy Twoje wyniki…</p>;
   const finished = data.attempts.filter((a) => a.finished);
@@ -147,7 +160,7 @@ export function Dashboard({ me, view }: { me: Me; view: string }) {
           <section className="panel-section">
             <div className="section-row">
               <h2>Testy indywidualne</h2>
-              <span className="muted">{finished.length} ukończonych</span>
+              <span className="muted">{finished.length} ukończonych na tej stronie</span>
             </div>
             {!data.attempts.length ? (
               <Card className="empty">
@@ -171,37 +184,52 @@ export function Dashboard({ me, view }: { me: Me; view: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.attempts.map((a) => (
-                      <tr key={a.id}>
-                        <td>
-                          <strong>{a.title}</strong>
-                        </td>
-                        <td>
-                          {teacher ? a.name : new Date(a.startedAt).toLocaleDateString("pl-PL")}
-                        </td>
-                        <td>
-                          {a.finished ? (
-                            <div className="result-cell">
-                              <span>
-                                {a.score} / {a.maxScore}
-                              </span>
-                              <div className="mini-bar">
-                                <i style={{ width: `${((a.score || 0) / a.maxScore) * 100}%` }} />
+                    {data.attempts
+                      .slice(attemptPages.offset, attemptPages.offset + attemptPages.size)
+                      .map((a) => (
+                        <tr key={a.id}>
+                          <td>
+                            <strong>{a.title}</strong>
+                          </td>
+                          <td>
+                            {teacher ? a.name : new Date(a.startedAt).toLocaleDateString("pl-PL")}
+                          </td>
+                          <td>
+                            {a.finished ? (
+                              <div className="result-cell">
+                                <span>
+                                  {a.score} / {a.maxScore}
+                                </span>
+                                <div className="mini-bar">
+                                  <i style={{ width: `${((a.score || 0) / a.maxScore) * 100}%` }} />
+                                </div>
                               </div>
-                            </div>
-                          ) : (
-                            <span className="badge">W trakcie</span>
-                          )}
-                        </td>
-                        <td>
-                          <Link href={`/attempt/${a.id}`}>{a.finished ? "Wynik" : "Otwórz"} ↗</Link>
-                        </td>
-                      </tr>
-                    ))}
+                            ) : (
+                              <span className="badge">W trakcie</span>
+                            )}
+                          </td>
+                          <td>
+                            <Link href={`/attempt/${a.id}`}>
+                              {a.finished ? "Wynik" : "Otwórz"} ↗
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </Card>
             )}
+            <Pagination
+              {...(data.pagination
+                ? {
+                    page: data.pagination.attemptPage,
+                    pages: Math.max(1, Math.ceil(data.pagination.attemptTotal / 10)),
+                    total: data.pagination.attemptTotal,
+                    onChange: setAttemptPage,
+                  }
+                : attemptPages)}
+              label="Strony wyników testów"
+            />
           </section>
           <section className="panel-section">
             <h2>Rozgrywki na żywo</h2>
@@ -217,7 +245,7 @@ export function Dashboard({ me, view }: { me: Me; view: string }) {
               </Card>
             ) : (
               <div className="session-list">
-                {data.games.map((g) => (
+                {data.games.slice(gamePages.offset, gamePages.offset + gamePages.size).map((g) => (
                   <Link href={`/live/${g.id}`} key={g.id} className="session-row">
                     <span className="feature-icon violet">
                       <Radio size={20} />
@@ -235,6 +263,17 @@ export function Dashboard({ me, view }: { me: Me; view: string }) {
                 ))}
               </div>
             )}
+            <Pagination
+              {...(data.pagination
+                ? {
+                    page: data.pagination.gamePage,
+                    pages: Math.max(1, Math.ceil(data.pagination.gameTotal / 10)),
+                    total: data.pagination.gameTotal,
+                    onChange: setGamePage,
+                  }
+                : gamePages)}
+              label="Strony rozgrywek"
+            />
           </section>
         </>
       )}

@@ -16,6 +16,8 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 
 export function useResource<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
+  const [dataPath, setDataPath] = useState(path);
+  const [errorPath, setErrorPath] = useState(path);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -25,17 +27,21 @@ export function useResource<T>(path: string) {
       .then((d) => {
         if (active) {
           setData(d);
+          setDataPath(path);
           setError("");
         }
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) {
+          setError(e.message);
+          setErrorPath(path);
+        }
       });
     return () => {
       active = false;
     };
   }, [path, version]);
-  return { data, error, reload };
+  return { data: dataPath === path ? data : null, error: errorPath === path ? error : "", reload };
 }
 
 export type Me = { id: string; name: string; email: string; role: "TEACHER" | "STUDENT" };

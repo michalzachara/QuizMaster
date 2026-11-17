@@ -48,6 +48,7 @@ export const quizInput = z
 export type QuizInput = z.infer<typeof quizInput>;
 
 export type Snapshot = {
+  sessionName?: string;
   title: string;
   questions: {
     id: string;
@@ -64,8 +65,13 @@ export const selectionSchema = z
   .max(6)
   .refine((a) => new Set(a).size === a.length);
 
+export const sessionInput = z
+  .object({ sessionName: z.string().trim().max(120).default("") })
+  .strict();
+
 export const assignmentInput = z
   .object({
+    sessionName: z.string().trim().max(120).default(""),
     maxAttempts: z.number().int().min(1).max(10),
     opensAt: z.string().datetime(),
     closesAt: z.string().datetime(),

@@ -137,6 +137,7 @@ async function main() {
     const q = await db.question.findFirstOrThrow({ where: { quizId }, include: { options: true } });
     const correct = q.options.find((o) => o.correct)!.id;
     const assigned = await teacher(`/api/v1/quizzes/${quizId}/assignments`, "POST", {
+      sessionName: "Klasa 2B — test",
       maxAttempts: 1,
       opensAt: new Date().toISOString(),
       closesAt: new Date(Date.now() + 60000).toISOString(),
@@ -165,6 +166,7 @@ async function main() {
       "PASS: duration = sum of question limits + 5 minutes; expired link blocks new starts but permits resuming",
     );
     const state = await student(`/api/v1/attempts/${attemptId}`);
+    assert.equal(state.data.title, "Klasa 2B — test");
     assert.equal(JSON.stringify(state.data).includes("correct"), false);
     const before = await db.attempt.findUniqueOrThrow({ where: { id: attemptId } });
     assert.equal((await other(`/api/v1/attempts/${attemptId}`)).status, 403);
@@ -222,7 +224,11 @@ async function main() {
     console.log(
       "PASS SECURITY: score manipulation and duplicate answers rejected; score remains 1000",
     );
-    const game = await teacher(`/api/v1/quizzes/${quizId}/games`, "POST", {});
+    // Keep the live deadline far enough away to prove advancement is caused by answers.
+    await db.question.update({ where: { id: q.id }, data: { seconds: 30 } });
+    const game = await teacher(`/api/v1/quizzes/${quizId}/games`, "POST", {
+      sessionName: "Klasa 2B — live",
+    });
     assert.equal(game.status, 200);
     const gameId = game.data.id;
     const gameRow = await db.game.findUniqueOrThrow({ where: { id: gameId } });
@@ -284,6 +290,7 @@ async function main() {
       (await command(studentSocket, { action: "answer", questionIndex: 0, selectedIds: [correct] }))
         .error,
     );
+    assert.ok((await command(hostSocket, { action: "next", questionIndex: 0 })).error);
     const firstAnswer = await db.liveAnswer.findFirstOrThrow({
       where: { participant: { gameId, userId: users[1] } },
     });
@@ -296,6 +303,18 @@ async function main() {
     const secondAnswer = await db.liveAnswer.findFirstOrThrow({
       where: { participant: { gameId, userId: users[2] } },
     });
+    const ready = await student(`/api/v1/games/${gameId}`);
+    assert.equal(ready.data.status, "RESULTS");
+    assert.equal(ready.data.title, "Klasa 2B — live");
+    assert.ok(Date.parse(ready.data.deadline) > Date.now());
+    assert.equal(
+      (await command(hostSocket, { action: "next", questionIndex: 0 })).error,
+      undefined,
+    );
+    assert.ok((await command(hostSocket, { action: "next", questionIndex: 0 })).error);
+    console.log(
+      "PASS: early advancement blocked until everyone answers, then accepted; duplicate next rejected",
+    );
     assert.ok(firstAnswer.score > secondAnswer.score);
     assert.ok(firstAnswer.score <= 1000 && secondAnswer.score >= 500);
     console.log(
@@ -329,6 +348,48 @@ async function main() {
     assert.ok(studentDashboard.data.games.some((game: { id: string }) => game.id === gameId));
     assert.equal(JSON.stringify(studentDashboard.data).includes('"correct"'), false);
     console.log("PASS: parallel dashboard reads preserve teacher/student data and hide answers");
+    assert.equal(
+      (await student(`/api/v1/assignments/${assigned.data.id}/name`, "PUT", { sessionName: "No" }))
+        .status,
+      403,
+    );
+    assert.equal(
+      (
+        await teacher(`/api/v1/assignments/${assigned.data.id}/name`, "PUT", {
+          sessionName: "Klasa 3A — poprawa",
+        })
+      ).status,
+      200,
+    );
+    const reviewed = await teacher(`/api/v1/attempts/${attemptId}`);
+    assert.equal(reviewed.data.title, "Klasa 3A — poprawa");
+    assert.equal(reviewed.data.viewerIsTeacher, true);
+    assert.ok(reviewed.data.studentName);
+    await db.attempt.createMany({
+      data: Array.from({ length: 104 }, (_, i) => ({
+        assignmentId: assigned.data.id,
+        userId: users[1],
+        number: i + 2,
+        deadline: new Date(),
+        finishedAt: new Date(),
+        maxScore: 1000,
+      })),
+    });
+    const firstPage = await student("/api/v1/history?attemptPage=1");
+    const lastPage = await student("/api/v1/history?attemptPage=11");
+    assert.equal(firstPage.data.pagination.attemptTotal, 105);
+    assert.equal(firstPage.data.attempts.length, 10);
+    assert.equal(lastPage.data.attempts.length, 5);
+    assert.ok(
+      lastPage.data.attempts.every(
+        (a: { id: string }) => !firstPage.data.attempts.some((b: { id: string }) => a.id === b.id),
+      ),
+    );
+    assert.equal((await student("/api/v1/history?attemptPage=0")).status, 400);
+    assert.equal((await other("/api/v1/history")).data.pagination.attemptTotal, 0);
+    console.log(
+      "PASS: completed test naming, teacher review, private history pagination beyond 100 records",
+    );
     console.log(
       "PASS: Socket.IO lobby, two students, host control, reconnect, timeout, duplicate rejection and persisted ranking",
     );

@@ -48,15 +48,20 @@ export function gameStateForUser(user: Actor, game: Awaited<ReturnType<typeof lo
   if (!host && !me) throw new AppError("Nie masz dostępu do tej rozgrywki.", 403);
   const snapshot = game.snapshot as unknown as Snapshot;
   const q = snapshot.questions[game.questionIndex];
+  const answeredCount = game.participants.filter((p) =>
+    p.answers.some((a) => a.questionIndex === game.questionIndex),
+  ).length;
+  const allAnswered = game.participants.length > 0 && answeredCount === game.participants.length;
   const status =
-    game.status === "QUESTION" && game.deadline && game.deadline <= new Date()
+    game.status === "QUESTION" && (allAnswered || (game.deadline && game.deadline <= new Date()))
       ? "RESULTS"
       : game.status;
   const answered = me?.answers.find((a) => a.questionIndex === game.questionIndex);
   return {
     id: game.id,
     pin: game.pin,
-    title: snapshot.title,
+    title: snapshot.sessionName || snapshot.title,
+    allAnswered,
     host,
     status,
     questionIndex: game.questionIndex,
@@ -147,8 +152,18 @@ export async function gameCommand(user: Actor, id: string, input: unknown) {
       if (command.action === "finish")
         await tx.game.update({ where: { id }, data: { status: "FINISHED", finishedAt: now } });
       else {
-        if (game.status === "QUESTION" && game.deadline && game.deadline > now)
-          throw new AppError("Poczekaj na zakończenie pytania.", 409);
+        if (command.questionIndex !== undefined && command.questionIndex !== game.questionIndex)
+          throw new AppError("Pytanie już się zmieniło. Poczekaj na odświeżenie.", 409);
+        if (game.status === "QUESTION" && game.deadline && game.deadline > now) {
+          const [participants, answers] = await Promise.all([
+            tx.participant.count({ where: { gameId: id } }),
+            tx.liveAnswer.count({
+              where: { participant: { gameId: id }, questionIndex: game.questionIndex },
+            }),
+          ]);
+          if (participants === 0 || answers !== participants)
+            throw new AppError("Poczekaj, aż wszyscy odpowiedzą lub czas upłynie.", 409);
+        }
         const index = game.questionIndex + 1;
         if (index === snapshot.questions.length)
           await tx.game.update({ where: { id }, data: { status: "FINISHED", finishedAt: now } });

@@ -90,6 +90,12 @@ test("shared game data keeps each student's answer private and checks membership
   assert.deepEqual(second.correctIds, []);
   assert.ok(second.question?.options.every((option) => !("correct" in option)));
   assert.throws(() => gameStateForUser(student("outsider"), game), /dostępu/);
+  assert.equal(second.allAnswered, false);
+  game.participants[1].answers.push({ questionIndex: 0, selectedIds: ["no"], score: 0 });
+  const completed = gameStateForUser(student("two"), game);
+  assert.equal(completed.allAnswered, true);
+  assert.equal(completed.status, "RESULTS");
+  assert.deepEqual(completed.correctIds, ["yes"]);
   game.status = "RESULTS";
   assert.deepEqual(gameStateForUser(student("two"), game).correctIds, ["yes"]);
 });

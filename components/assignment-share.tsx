@@ -24,6 +24,7 @@ export function AssignmentShare({
   questions: { seconds: number }[];
   onCreated: () => void;
 }) {
+  const [sessionName, setSessionName] = useState("");
   const [opens, setOpens] = useState("");
   const [closes, setCloses] = useState(() => localDate(new Date(Date.now() + 86400000)));
   const [attempts, setAttempts] = useState(1),
@@ -46,6 +47,7 @@ export function AssignmentShare({
     setBusy(true);
     try {
       const result = await api<{ id: string }>(`quizzes/${id}/assignments`, "POST", {
+        sessionName,
         maxAttempts: attempts,
         revealAnswers: reveal,
         opensAt: from.toISOString(),
@@ -103,6 +105,16 @@ export function AssignmentShare({
           void submit();
         }}
       >
+        <label>
+          Nazwa testu / klasa (opcjonalnie)
+          <Input
+            value={sessionName}
+            maxLength={120}
+            onChange={(e) => setSessionName(e.target.value)}
+            placeholder="Np. Klasa 2B — kartkówka z biologii"
+          />
+          <small>Pojawi się w historii i wynikach. Puste pole = tytuł quizu.</small>
+        </label>
         <div className="question-settings">
           <label>
             <span>
