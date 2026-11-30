@@ -37,7 +37,10 @@ export async function startAttempt(user: Actor, assignmentId: string) {
 export async function attemptState(user: Actor, id: string) {
   const a = await database().attempt.findUnique({
     where: { id },
-    include: { assignment: { include: { quiz: { select: { ownerId: true } } } } },
+    include: {
+      user: { select: { name: true } },
+      assignment: { include: { quiz: { select: { ownerId: true } } } },
+    },
   });
   if (!a) throw new AppError("Nie znaleziono podejścia.", 404);
   if (a.userId !== user.id && !(user.role === "TEACHER" && a.assignment.quiz.ownerId === user.id))
@@ -53,7 +56,13 @@ export async function attemptState(user: Actor, id: string) {
   const reveal = !!a.finishedAt && (a.assignment.revealAnswers || user.role === "TEACHER");
   return {
     id: a.id,
-    title: snapshot.title,
+    assignmentId: a.assignmentId,
+    title: snapshot.sessionName || snapshot.title,
+    quizTitle: snapshot.title,
+    studentName: a.user.name,
+    number: a.number,
+    startedAt: a.startedAt,
+    viewerIsTeacher: user.role === "TEACHER",
     deadline: a.deadline,
     serverTime: Date.now(),
     finishedAt: a.finishedAt,

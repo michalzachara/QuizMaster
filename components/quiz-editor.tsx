@@ -8,6 +8,7 @@ import { api, useResource } from "@/lib/client";
 import { type QuizInput } from "@/lib/validation";
 import { Card } from "./ui/card";
 import { AssignmentShare } from "./assignment-share";
+import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 
 import { QuizStudio } from "./quiz-studio";
@@ -19,6 +20,7 @@ type Quiz = QuizInput & {
     timeLimitSeconds: number;
     maxAttempts: number;
     closesAt: string | null;
+    sessionName: string;
   }[];
 };
 
@@ -66,6 +68,7 @@ export function QuizEditor({ id }: { id?: string }) {
 export function QuizDetails({ id }: { id: string }) {
   const { data: q, error, reload } = useResource<Quiz>(`quizzes/${id}`);
   const router = useRouter();
+  const [sessionName, setSessionName] = useState("");
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   async function run(action: string) {
@@ -76,7 +79,11 @@ export function QuizDetails({ id }: { id: string }) {
         await api(`quizzes/${id}`, "DELETE");
         router.push("/quizzes");
       } else {
-        const r = await api<{ id: string }>(`quizzes/${id}/${action}`, "POST", {});
+        const r = await api<{ id: string }>(
+          `quizzes/${id}/${action}`,
+          "POST",
+          action === "games" ? { sessionName } : {},
+        );
         router.push(action === "games" ? `/live/${r.id}` : `/quizzes/${r.id}`);
       }
     } catch (e) {
@@ -124,6 +131,15 @@ export function QuizDetails({ id }: { id: string }) {
           <p className="muted">
             Otwórz poczekalnię, udostępnij kod i poprowadź klasę przez kolejne pytania.
           </p>
+          <label>
+            Nazwa rozgrywki / klasa (opcjonalnie)
+            <Input
+              value={sessionName}
+              maxLength={120}
+              onChange={(e) => setSessionName(e.target.value)}
+              placeholder="Np. Klasa 3A — powtórka"
+            />
+          </label>
           <Button
             className="primary-button"
             disabled={busy || !q.published}
@@ -169,7 +185,7 @@ export function QuizDetails({ id }: { id: string }) {
           <h2>Udostępnione testy</h2>
           {q.assignments.map((a) => (
             <Card className="session-row" key={a.id}>
-              <Link href={`/test/${a.id}`}>Otwórz test ↗</Link>
+              <Link href={`/test/${a.id}`}>{a.sessionName} ↗</Link>
               <span>
                 {Math.floor(a.timeLimitSeconds / 60)} min {a.timeLimitSeconds % 60} s ·{" "}
                 {a.maxAttempts} podejść ·{" "}

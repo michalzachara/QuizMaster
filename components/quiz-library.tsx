@@ -12,6 +12,7 @@ import {
 } from "@/lib/quiz-library";
 import { useNotification } from "./notifications";
 import { Button } from "./ui/button";
+import { Pagination, usePagination } from "./pagination";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 
@@ -54,7 +55,14 @@ export function QuizLibrary({
   const favorites = readFavorites(raw);
   const notify = useNotification();
   const results = filterQuizzes(quizzes, { search, status, sort, favoritesOnly, favorites });
-  const visible = compact ? results.slice(0, 6) : results;
+  const pagination = usePagination(
+    results.length,
+    12,
+    JSON.stringify([search, status, sort, favoritesOnly]),
+  );
+  const visible = compact
+    ? results.slice(0, 6)
+    : results.slice(pagination.offset, pagination.offset + pagination.size);
   const filtered = search.trim() !== "" || status !== "all" || favoritesOnly;
 
   function reset() {
@@ -246,6 +254,7 @@ export function QuizLibrary({
           })}
         </div>
       )}
+      {!compact && <Pagination {...pagination} label="Strony biblioteki" />}
     </section>
   );
 }

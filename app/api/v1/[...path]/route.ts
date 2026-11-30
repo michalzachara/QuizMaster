@@ -3,6 +3,7 @@ import { database } from "@/lib/db";
 import { AppError, checkOrigin, rateLimit, readBody, teacher, type Actor } from "@/lib/security";
 import {
   assignmentDuration,
+  sessionInput,
   assignmentInput,
   quizInput,
   registrationSchema,
@@ -110,9 +111,30 @@ async function dispatch(request: Request, path: string[]) {
     return { ok: true, signInAgain: !!body.password };
   }
   if (resource === "socket-ticket" && method === "POST") return { ticket: socketTicket(user) };
-  if (resource === "dashboard" && method === "GET") {
-    const [quizzes, attempts, games] = await Promise.all([
+  if ((resource === "dashboard" || resource === "history") && method === "GET") {
+    const paged = resource === "history";
+    const query = new URL(request.url).searchParams;
+    const pageInput = z.coerce.number().int().min(1).max(100000).default(1);
+    const requestedAttemptPage = pageInput.parse(query.get("attemptPage") ?? undefined);
+    const requestedGamePage = pageInput.parse(query.get("gamePage") ?? undefined);
+    const attemptWhere =
       user.role === "TEACHER"
+        ? { assignment: { quiz: { ownerId: user.id } } }
+        : { userId: user.id };
+    const gameWhere =
+      user.role === "TEACHER"
+        ? { quiz: { ownerId: user.id } }
+        : { participants: { some: { userId: user.id } } };
+    const [attemptTotal, gameTotal] = paged
+      ? await Promise.all([
+          db.attempt.count({ where: attemptWhere }),
+          db.game.count({ where: gameWhere }),
+        ])
+      : [0, 0];
+    const attemptPage = Math.min(requestedAttemptPage, Math.max(1, Math.ceil(attemptTotal / 10)));
+    const gamePage = Math.min(requestedGamePage, Math.max(1, Math.ceil(gameTotal / 10)));
+    const [quizzes, attempts, games] = await Promise.all([
+      user.role === "TEACHER" && !paged
         ? db.quiz.findMany({
             where: { ownerId: user.id },
             orderBy: { updatedAt: "desc" },
@@ -121,19 +143,14 @@ async function dispatch(request: Request, path: string[]) {
           })
         : Promise.resolve([]),
       db.attempt.findMany({
-        where:
-          user.role === "TEACHER"
-            ? { assignment: { quiz: { ownerId: user.id } } }
-            : { userId: user.id },
+        where: attemptWhere,
         include: { user: { select: { name: true } }, assignment: { select: { snapshot: true } } },
-        orderBy: { startedAt: "desc" },
-        take: 100,
+        orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+        take: paged ? 10 : 100,
+        skip: paged ? (attemptPage - 1) * 10 : 0,
       }),
       db.game.findMany({
-        where:
-          user.role === "TEACHER"
-            ? { quiz: { ownerId: user.id } }
-            : { participants: { some: { userId: user.id } } },
+        where: gameWhere,
         select: {
           id: true,
           pin: true,
@@ -142,15 +159,19 @@ async function dispatch(request: Request, path: string[]) {
           snapshot: true,
           _count: { select: { participants: true } },
         },
-        orderBy: { createdAt: "desc" },
-        take: 100,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: paged ? 10 : 100,
+        skip: paged ? (gamePage - 1) * 10 : 0,
       }),
     ]);
     return {
+      pagination: paged ? { attemptPage, gamePage, attemptTotal, gameTotal } : null,
       quizzes,
       attempts: attempts.map((a) => ({
         id: a.id,
-        title: (a.assignment.snapshot as unknown as Snapshot).title,
+        title:
+          (a.assignment.snapshot as unknown as Snapshot).sessionName ||
+          (a.assignment.snapshot as unknown as Snapshot).title,
         name: a.user.name,
         score: a.finishedAt || a.deadline <= new Date() ? a.score : null,
         maxScore: a.maxScore,
@@ -160,12 +181,33 @@ async function dispatch(request: Request, path: string[]) {
       games: games.map((g) => ({
         id: g.id,
         pin: g.pin,
-        title: (g.snapshot as unknown as Snapshot).title,
+        title:
+          (g.snapshot as unknown as Snapshot).sessionName ||
+          (g.snapshot as unknown as Snapshot).title,
         status: g.status,
         createdAt: g.createdAt,
         participants: g._count.participants,
       })),
     };
+  }
+  if (
+    (resource === "assignments" || resource === "games") &&
+    id &&
+    action === "name" &&
+    method === "PUT"
+  ) {
+    teacher(user);
+    const { sessionName } = sessionInput.parse(await readBody(request));
+    const record =
+      resource === "assignments"
+        ? await db.assignment.findFirst({ where: { id, quiz: { ownerId: user.id } } })
+        : await db.game.findFirst({ where: { id, quiz: { ownerId: user.id } } });
+    if (!record) throw new AppError("Nie znaleziono testu.", 404);
+    const saved = { ...(record.snapshot as unknown as Snapshot), sessionName };
+    if (resource === "assignments")
+      await db.assignment.update({ where: { id }, data: { snapshot: saved } });
+    else await db.game.update({ where: { id }, data: { snapshot: saved } });
+    return { title: sessionName || saved.title };
   }
   if (resource === "quizzes") {
     teacher(user);
@@ -179,10 +221,17 @@ async function dispatch(request: Request, path: string[]) {
           closesAt: true,
           maxAttempts: true,
           timeLimitSeconds: true,
+          snapshot: true,
         },
         orderBy: { opensAt: "desc" },
       });
-      return { ...quiz, assignments };
+      return {
+        ...quiz,
+        assignments: assignments.map(({ snapshot: saved, ...assignment }) => ({
+          ...assignment,
+          sessionName: (saved as unknown as Snapshot).sessionName || quiz.title,
+        })),
+      };
     }
     if (method === "DELETE" && id) {
       await ownedQuiz(user, id);
@@ -228,7 +277,7 @@ async function dispatch(request: Request, path: string[]) {
     if (method === "POST" && action === "assignments") {
       const quiz = await ownedQuiz(user, id);
       if (!quiz.published) throw new AppError("Najpierw opublikuj quiz.");
-      const body = assignmentInput.parse(await readBody(request));
+      const { sessionName, ...body } = assignmentInput.parse(await readBody(request));
       const a = await db.assignment.create({
         data: {
           ...body,
@@ -236,18 +285,23 @@ async function dispatch(request: Request, path: string[]) {
           opensAt: new Date(body.opensAt),
           closesAt: body.closesAt ? new Date(body.closesAt) : null,
           quizId: id,
-          snapshot: snapshot(quiz),
+          snapshot: { ...snapshot(quiz), sessionName },
         },
       });
       return { id: a.id };
     }
     if (method === "POST" && action === "games") {
+      const { sessionName } = sessionInput.parse(await readBody(request));
       const quiz = await ownedQuiz(user, id);
       if (!quiz.published) throw new AppError("Najpierw opublikuj quiz.");
       for (let i = 0; i < 5; i++) {
         try {
           const game = await db.game.create({
-            data: { quizId: id, snapshot: snapshot(quiz), pin: String(randomInt(100000, 1000000)) },
+            data: {
+              quizId: id,
+              snapshot: { ...snapshot(quiz), sessionName },
+              pin: String(randomInt(100000, 1000000)),
+            },
           });
           return { id: game.id };
         } catch (error) {
@@ -304,7 +358,7 @@ async function dispatch(request: Request, path: string[]) {
       activeAttemptId: active?.id ?? null,
       serverTime: Date.now(),
       id,
-      title: s.title,
+      title: s.sessionName || s.title,
       questions: s.questions.length,
       opensAt: a.opensAt,
       closesAt: a.closesAt,

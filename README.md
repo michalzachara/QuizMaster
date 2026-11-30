@@ -68,7 +68,8 @@ Uczniowie dołączają do poczekalni, a prowadzący uruchamia kolejne pytania.
 - Kopiowanie kodu i linku; możliwość wklejenia linku w pole kodu.
 - Odliczanie czasu synchronizowane z serwerem.
 - Punkty za poprawność i szybkość odpowiedzi.
-- Wyniki pytań, ranking i podium na zakończenie.
+- Wyniki pytań, ranking z uwzględnieniem remisów i podium na zakończenie.
+- Przejście do następnego pytania po odpowiedziach wszystkich uczestników, bez czekania na koniec czasu.
 - Możliwość powrotu do stanu gry po ponownym połączeniu.
 
 Za poprawną odpowiedź gracz otrzymuje od około 50% do 100% punktów pytania.
@@ -88,7 +89,8 @@ Nowe osoby mogą dołączać tylko w poczekalni.
 - Limit podejść oraz ustawienie ujawniania odpowiedzi po zakończeniu.
 - Automatyczny limit czasu: suma czasów wszystkich pytań + 5 minut.
 - Wznawianie rozpoczętego podejścia i zapis odpowiedzi.
-- Automatyczne sprawdzanie oraz podsumowanie wyniku.
+- Automatyczne sprawdzanie oraz podsumowanie wyniku z nazwą ucznia, numerem podejścia, czasem i przeglądem odpowiedzi.
+- Własna nazwa testu lub rozgrywki, np. „Klasa 2B — kartkówka”, także zmieniana przez nauczyciela po zakończeniu.
 
 Wygaśnięcie linku blokuje nowe podejścia. Osoba, która rozpoczęła wcześniej,
 zachowuje swój pełny czas na ukończenie i oddanie testu. Zamknięcie przeglądarki
@@ -96,7 +98,8 @@ nie zatrzymuje licznika. W tym trybie punkty zależą od poprawności, a nie szy
 
 ### Panel i strona główna
 
-- Historia testów i rozgrywek oraz podsumowania wyników.
+- Historia testów i rozgrywek oraz podsumowania wyników. Historia pobiera dane stronami po 10 rekordów, również starsze niż 100 ostatnich.
+- Paginacja biblioteki (12 quizów), rankingu (10 uczestników) i przeglądu odpowiedzi (5 pytań).
 - Wykres aktywności z wyborem 7 lub 14 dni i statystyki ukończenia testów.
 - Opis zasad, odpowiedzi na częste pytania i prezentacja trybów nauki.
 - Quiz demonstracyjny z trzema pytaniami, dostępny bez konta.
@@ -125,7 +128,7 @@ Kontrola uprawnień i odpowiedzi pozostaje osobna dla każdego gracza.
 
 ## Obecny zakres i ograniczenia
 
-- Podsumowania i biblioteka obejmują do 100 ostatnich rekordów danej kategorii.
+- Podsumowania panelu i biblioteka obejmują do 100 ostatnich rekordów danej kategorii. Historia testów i rozgrywek udostępnia starsze wyniki przez paginację.
 - Brak wysyłki e-maili, resetu hasła przez e-mail i trwałych kont demonstracyjnych.
 - Brak przesyłania obrazków do pytań, odpowiedzi tekstowych, pauzowania rozgrywki
   i losowania kolejności pytań.

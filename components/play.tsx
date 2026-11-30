@@ -10,6 +10,9 @@ import { api, useResource } from "@/lib/client";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 
+import { Pagination, usePagination } from "./pagination";
+import { SessionName } from "./session-name";
+import { LiveRanking } from "./live-ranking";
 import { playSound } from "@/lib/preferences";
 
 type Question = {
@@ -103,52 +106,6 @@ function Options({
   );
 }
 
-function Celebration({
-  score,
-  maxScore,
-  title,
-}: {
-  score: number;
-  maxScore: number;
-  title: string;
-}) {
-  useEffect(() => {
-    playSound("finish");
-  }, []);
-  return (
-    <Card className="celebration">
-      <div className="confetti" aria-hidden="true">
-        {Array.from({ length: 14 }, (_, i) => (
-          <i
-            key={i}
-            style={{
-              left: `${i * 7}%`,
-              animationDelay: `${i * 0.11}s`,
-              background: ["#8963ef", "#42c8a4", "#ffbd69"][i % 3],
-            }}
-          />
-        ))}
-      </div>
-      <motion.div initial={{ scale: 0.6 }} animate={{ scale: 1 }} className="trophy-medal">
-        <Trophy size={48} />
-      </motion.div>
-      <span className="eyebrow">KOLEJNY KROK DO PRZODU</span>
-      <h1>{score / maxScore >= 0.7 ? "Świetna robota!" : "Każda próba to postęp!"}</h1>
-      <p>{title}</p>
-      <strong className="big-score">
-        {Math.round((score / maxScore) * 100)}
-        <span>%</span>
-      </strong>
-      <p className="muted">
-        {score} z {maxScore} punktów
-      </p>
-      <Link href="/dashboard" className="link-button">
-        Wróć do panelu <ArrowRight size={17} />
-      </Link>
-    </Card>
-  );
-}
-
 export function Assignment({ id }: { id: string }) {
   const { data, error } = useResource<{
     title: string;
@@ -226,8 +183,14 @@ export function Assignment({ id }: { id: string }) {
 }
 
 type AttemptData = {
+  assignmentId: string;
   id: string;
   title: string;
+  quizTitle: string;
+  studentName: string;
+  number: number;
+  startedAt: string;
+  viewerIsTeacher: boolean;
   deadline: string;
   serverTime: number;
   finishedAt: string | null;
@@ -266,30 +229,7 @@ export function Attempt({ id }: { id: string }) {
       setBusy(false);
     }
   }
-  if (data.finishedAt)
-    return (
-      <>
-        <Celebration title={data.title} score={data.score || 0} maxScore={data.maxScore} />
-        <section className="panel-section">
-          <h2>Twoje odpowiedzi</h2>
-          {data.questions.map((q, i) => (
-            <Card key={q.id} className="review-question">
-              <h3>
-                {i + 1}. {q.text}
-              </h3>
-              <Options
-                question={q}
-                selected={data.answers[q.id] || []}
-                setSelected={() => {}}
-                disabled
-                correctIds={q.correctIds}
-              />
-              {!data.answers[q.id] && <p className="muted">Bez odpowiedzi.</p>}
-            </Card>
-          ))}
-        </section>
-      </>
-    );
+  if (data.finishedAt) return <AttemptReview data={data} />;
   return (
     <div className="play-wrap">
       <div className="play-heading">
@@ -378,6 +318,7 @@ type LiveState = {
   myAnswer: string[];
   myPoints: number | null;
   answeredCount: number;
+  allAnswered: boolean;
   maxScore: number;
   ranking: { id: string; name: string; me: boolean; score: number }[];
 };
@@ -455,6 +396,7 @@ export function LiveGame({ id }: { id: string }) {
       "command",
       {
         action,
+        questionIndex: state.questionIndex,
         ...(action === "answer"
           ? { selectedIds: selected, questionIndex: state.questionIndex }
           : {}),
@@ -574,13 +516,16 @@ export function LiveGame({ id }: { id: string }) {
             <h1>Brawo, drużyno!</h1>
             <p className="muted">Każde pytanie to nowa wiedza. Oto Wasze wyniki.</p>
             <div className="podium">
-              {state.ranking.slice(0, 3).map((p, i) => (
-                <div key={p.id} className={`podium-place place-${i}`}>
-                  <span>{["🥇", "🥈", "🥉"][i]}</span>
-                  <strong>{p.name}</strong>
-                  <small>{p.score} pkt</small>
-                </div>
-              ))}
+              {state.ranking.slice(0, 3).map((player) => {
+                const place = state.ranking.findIndex((entry) => entry.score === player.score);
+                return (
+                  <div key={player.id} className={`podium-place place-${place}`}>
+                    <span>{["🥇", "🥈", "🥉"][place]}</span>
+                    <strong>{player.name}</strong>
+                    <small>{player.score} pkt</small>
+                  </div>
+                );
+              })}
             </div>
             <Link className="link-button" href="/history">
               Zobacz historię <ArrowRight size={17} />
@@ -596,7 +541,9 @@ export function LiveGame({ id }: { id: string }) {
             {state.status === "QUESTION" && state.deadline ? (
               <Countdown deadline={state.deadline} serverTime={state.serverTime} />
             ) : (
-              <span className="badge">Czas minął</span>
+              <span className="badge">
+                {state.allAnswered ? "Wszyscy odpowiedzieli" : "Czas minął"}
+              </span>
             )}
           </div>
           <h1>{state.question?.text}</h1>
@@ -646,26 +593,15 @@ export function LiveGame({ id }: { id: string }) {
           )}
         </Card>
       )}
+      {state.host && (
+        <SessionName key={state.id} endpoint={`games/${state.id}/name`} current={state.title} />
+      )}
       {state.status !== "WAITING" && (
-        <Card className="ranking">
-          <div className="section-row">
-            <h2>
-              <Trophy size={22} /> Ranking
-            </h2>
-            <span className="muted">{state.ranking.length} uczestników</span>
-          </div>
-          {state.ranking.map((p, i) => (
-            <motion.div layout key={p.id} className={`ranking-row ${p.me ? "is-me" : ""}`}>
-              <span className="rank-position">{i + 1}</span>
-              <span className="avatar">{p.name.slice(0, 1)}</span>
-              <strong>
-                {p.name}
-                {p.me ? " (Ty)" : ""}
-              </strong>
-              <span>{p.score} pkt</span>
-            </motion.div>
-          ))}
-        </Card>
+        <LiveRanking
+          ranking={state.ranking}
+          maxScore={state.maxScore}
+          finished={state.status === "FINISHED"}
+        />
       )}
       {state.host && state.status !== "FINISHED" && (
         <Button
@@ -679,5 +615,128 @@ export function LiveGame({ id }: { id: string }) {
         </Button>
       )}
     </div>
+  );
+}
+
+function AttemptReview({ data }: { data: AttemptData }) {
+  const [title, setTitle] = useState(data.title);
+  const pagination = usePagination(data.questions.length, 5);
+  const answered = Object.keys(data.answers).length;
+  const percentage = data.maxScore ? Math.round(((data.score ?? 0) / data.maxScore) * 100) : 0;
+  const duration = Math.max(
+    0,
+    Math.round((Date.parse(data.finishedAt!) - Date.parse(data.startedAt)) / 1000),
+  );
+  return (
+    <>
+      <Card className="attempt-summary">
+        <div>
+          <Link href="/history" className="back-link">
+            ← Historia i wyniki
+          </Link>
+          <span className="badge">Test zakończony</span>
+          <h1>{title}</h1>
+          <p>
+            {data.quizTitle !== data.title && <>{data.quizTitle} · </>}
+            {data.studentName} · Podejście {data.number}
+          </p>
+          <small>Zakończono {new Date(data.finishedAt!).toLocaleString("pl-PL")}</small>
+        </div>
+        <div className="summary-score">
+          <Trophy size={30} />
+          <strong>{percentage}%</strong>
+          <span>
+            {data.score ?? 0} / {data.maxScore} pkt
+          </span>
+        </div>
+        <div className="summary-facts">
+          <span>
+            <strong>
+              {answered} / {data.questions.length}
+            </strong>{" "}
+            zapisanych odpowiedzi
+          </span>
+          <span>
+            <strong>
+              {Math.floor(duration / 60)} min {duration % 60} s
+            </strong>{" "}
+            czas podejścia
+          </span>
+          <span>
+            <strong>{data.questions.length - answered}</strong> bez odpowiedzi
+          </span>
+        </div>
+      </Card>
+      {data.viewerIsTeacher && (
+        <SessionName
+          endpoint={`assignments/${data.assignmentId}/name`}
+          current={title}
+          onSaved={setTitle}
+        />
+      )}
+      <section className="panel-section">
+        <h2>{data.viewerIsTeacher ? "Odpowiedzi ucznia" : "Twoje odpowiedzi"}</h2>
+        <p className="muted">
+          Zaznaczone odpowiedzi mają etykietę „Wybrano”.{" "}
+          {data.questions.some((q) => q.correctIds !== undefined)
+            ? "Poprawne odpowiedzi są opisane osobno."
+            : "Nauczyciel wyłączył pokazywanie poprawnych odpowiedzi."}
+        </p>
+        {data.questions
+          .slice(pagination.offset, pagination.offset + pagination.size)
+          .map((q, index) => {
+            const selected = data.answers[q.id] ?? [];
+            const correct = q.correctIds;
+            const isCorrect =
+              correct !== undefined &&
+              selected.length === correct.length &&
+              correct.every((id) => selected.includes(id));
+            return (
+              <Card key={q.id} className="review-question">
+                <div className="section-row">
+                  <span className="eyebrow">PYTANIE {pagination.offset + index + 1}</span>
+                  <span className="badge">
+                    {!selected.length
+                      ? "Bez odpowiedzi"
+                      : correct === undefined
+                        ? "Odpowiedź zapisana"
+                        : isCorrect
+                          ? "Poprawna odpowiedź"
+                          : "Błędna odpowiedź"}
+                    {correct !== undefined && (
+                      <>
+                        {" "}
+                        · {isCorrect ? q.points : 0} / {q.points} pkt
+                      </>
+                    )}
+                  </span>
+                </div>
+                <h3>{q.text}</h3>
+                <ul className="review-options">
+                  {q.options.map((option) => (
+                    <li
+                      key={option.id}
+                      className={
+                        correct?.includes(option.id)
+                          ? "review-correct"
+                          : selected.includes(option.id) && correct !== undefined
+                            ? "review-wrong"
+                            : ""
+                      }
+                    >
+                      <span>{option.text}</span>
+                      <div>
+                        {selected.includes(option.id) && <span className="badge">Wybrano</span>}
+                        {correct?.includes(option.id) && <span className="badge">✓ Poprawna</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            );
+          })}
+        <Pagination {...pagination} label="Strony odpowiedzi" />
+      </section>
+    </>
   );
 }
