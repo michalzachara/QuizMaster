@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   LayoutDashboard,
@@ -14,7 +14,7 @@ import {
   Radio,
   Plus,
 } from "lucide-react";
-import { useResource, type Me } from "@/lib/client";
+import type { Me } from "@/lib/client";
 import { ThemeSwitch } from "./providers";
 
 import { Button } from "./ui/button";
@@ -55,39 +55,36 @@ const LiveGame = dynamic(() => import("./play").then((module) => module.LiveGame
   loading: LoadingView,
 });
 
-export function Workspace() {
+export function Workspace({ me }: { me: Me | null }) {
   const path = usePathname();
   if (path === "/login" || path === "/register")
     return <AuthScreen key={path} register={path === "/register"} />;
-  return <AuthenticatedWorkspace key={path} path={path} />;
+  if (!me) return <LoginGate path={path} />;
+  return <AuthenticatedWorkspace key={path} path={path} me={me} />;
 }
 
-function AuthenticatedWorkspace({ path }: { path: string }) {
-  const { data: me, error, reload } = useResource<Me>("me");
-  if (error)
-    return (
-      <main className="gate">
-        <span className="brand-icon">
-          <Zap />
-        </span>
-        <h1>Twoja przestrzeń do nauki</h1>
-        <p>{error}</p>
-        <Link
-          className="link-button"
-          href={`/login?next=${encodeURIComponent(path + (typeof window !== "undefined" ? window.location.search : ""))}`}
-        >
-          Zaloguj się
-        </Link>
-        <Link href="/register">Nie masz konta? Zarejestruj się</Link>
-      </main>
-    );
-  if (!me)
-    return (
-      <main className="gate" aria-busy="true">
-        <div className="loader" />
-        <p>Otwieramy Twój panel…</p>
-      </main>
-    );
+function LoginGate({ path }: { path: string }) {
+  const query = useSearchParams().toString();
+  return (
+    <main className="gate">
+      <span className="brand-icon">
+        <Zap />
+      </span>
+      <h1>Twoja przestrzeń do nauki</h1>
+      <p>Zaloguj się, aby kontynuować.</p>
+      <Link
+        className="link-button"
+        href={`/login?next=${encodeURIComponent(query ? path + "?" + query : path)}`}
+      >
+        Zaloguj się
+      </Link>
+      <Link href="/register">Nie masz konta? Zarejestruj się</Link>
+    </main>
+  );
+}
+
+function AuthenticatedWorkspace({ path, me }: { path: string; me: Me }) {
+  const router = useRouter();
   const segments = path.split("/").filter(Boolean);
   let content: React.ReactNode;
   if (
@@ -104,7 +101,8 @@ function AuthenticatedWorkspace({ path }: { path: string }) {
         <QuizDetails id={segments[1]} />
       );
   else if (segments[0] === "join") content = <Join me={me} />;
-  else if (segments[0] === "settings") content = <Profile me={me} reload={reload} />;
+  else if (segments[0] === "settings")
+    content = <Profile me={me} reload={() => router.refresh()} />;
   else if (segments[0] === "test" && segments[1]) content = <Assignment id={segments[1]} />;
   else if (segments[0] === "attempt" && segments[1]) content = <Attempt id={segments[1]} />;
   else if (segments[0] === "live" && segments[1]) content = <LiveGame id={segments[1]} />;

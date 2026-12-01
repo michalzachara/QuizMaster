@@ -38,7 +38,7 @@ const newQuestion = (): QuizInput["questions"][number] => ({
 });
 
 export function QuizEditor({ id }: { id?: string }) {
-  const { data, error } = useResource<Quiz>(id ? `quizzes/${id}` : "me");
+  const { data, error } = useResource<Quiz>(id ? `quizzes/${id}` : null);
   if (id && error) return <p className="error">{error}</p>;
   if (id && !data) return <p>Ładowanie edytora…</p>;
   return (

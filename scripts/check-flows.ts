@@ -89,6 +89,12 @@ async function main() {
     await login(teacher, `${run}-teacher@example.invalid`);
     await login(student, `${run}-student@example.invalid`);
     await login(other, `${run}-other@example.invalid`);
+    const panel = await teacher("/dashboard");
+    assert.equal(panel.status, 200);
+    assert.ok(
+      panel.data.html.includes("QA teacher"),
+      "Dashboard should include the signed-in user on first render",
+    );
     console.log("PASS: Auth.js sign-in and server-side session validation");
     for (const path of ["/", "/login", "/register"]) {
       const page = await teacher(path);
@@ -240,6 +246,16 @@ async function main() {
     );
     assert.equal((await db.game.findUniqueOrThrow({ where: { id: gameId } })).status, "WAITING");
     async function connect(request: ReturnType<typeof client>) {
+      if (process.argv.includes("--http")) {
+        const room = await request(`/api/v1/games/${gameId}`);
+        assert.equal(room.status, 200);
+        return {
+          disconnect() {},
+          async send(body: object) {
+            return (await request(`/api/v1/games/${gameId}`, "POST", body)).data;
+          },
+        };
+      }
       const ticket = await request("/api/v1/socket-ticket", "POST", {});
       // Match same-origin browser polling: browsers omit Origin on this GET.
       const s = io(base, {
@@ -266,20 +282,16 @@ async function main() {
             err || result.error ? reject(err || new Error(result.error)) : resolve(),
           ),
       );
-      return s;
+      return {
+        disconnect: () => s.disconnect(),
+        send: (body: object) => s.timeout(10000).emitWithAck("command", body),
+      };
     }
     const hostSocket = await connect(teacher),
       studentSocket = await connect(student);
     const otherSocket = await connect(other);
-    async function command(s: Socket, body: object) {
-      return new Promise<{ error?: string }>((resolve, reject) =>
-        s
-          .timeout(10000)
-          .emit("command", body, (err: Error | null, result: { error?: string }) =>
-            err ? reject(err) : resolve(result),
-          ),
-      );
-    }
+    const command = (connection: Awaited<ReturnType<typeof connect>>, body: object) =>
+      connection.send(body);
     assert.equal((await command(hostSocket, { action: "next" })).error, undefined);
     assert.equal(
       (await command(studentSocket, { action: "answer", questionIndex: 0, selectedIds: [correct] }))
@@ -391,7 +403,7 @@ async function main() {
       "PASS: completed test naming, teacher review, private history pagination beyond 100 records",
     );
     console.log(
-      "PASS: Socket.IO lobby, two students, host control, reconnect, timeout, duplicate rejection and persisted ranking",
+      "PASS: lobby, two students, host control, reconnect, duplicate rejection and persisted ranking",
     );
   } finally {
     sockets.forEach((s) => s.disconnect());

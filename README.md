@@ -108,9 +108,9 @@ nie zatrzymuje licznika. W tym trybie punkty zależą od poprawności, a nie szy
 ## Technologie i organizacja kodu
 
 Aplikacja korzysta z Next.js, React i TypeScript. Interfejs wykorzystuje Tailwind CSS,
-Base UI, Lucide, Motion oraz next-themes. Logowanie obsługuje Auth.js, hasła są haszowane
+Base UI, Lucide oraz next-themes. Logowanie obsługuje Auth.js, hasła są haszowane
 przez Argon2, a dane wejściowe sprawdza Zod. PostgreSQL jest obsługiwany przez Prisma
-z adapterem `pg`. Rozgrywki na żywo korzystają z Socket.IO.
+z adapterem `pg`. Rozgrywki na Vercelu synchronizują się przez HTTPS, a własny serwer Node.js obsługuje Socket.IO.
 
 | Katalog lub plik | Przeznaczenie                                             |
 | ---------------- | --------------------------------------------------------- |
@@ -123,7 +123,7 @@ z adapterem `pg`. Rozgrywki na żywo korzystają z Socket.IO.
 | `scripts/`       | Skrypty pomocnicze i testy integracyjne                   |
 
 Widoki edytora i rozgrywki są ładowane na żądanie. Dane panelu pobierają się równolegle,
-a uczestnicy jednej gry współdzielą odczyt jej stanu w danym cyklu odświeżania.
+a w trybie Socket.IO uczestnicy jednej gry współdzielą odczyt jej stanu w danym cyklu odświeżania.
 Kontrola uprawnień i odpowiedzi pozostaje osobna dla każdego gracza.
 
 ## Obecny zakres i ograniczenia
@@ -134,5 +134,5 @@ Kontrola uprawnień i odpowiedzi pozostaje osobna dla każdego gracza.
   i losowania kolejności pytań.
 - Brak limitu liczby pytań w edytorze nie oznacza nieograniczonego rozmiaru zapisu:
   API przyjmuje formularz quizu do 16 MB.
-- Obecna konfiguracja serwera jest przygotowana dla jednej instancji Node.js.
+- Wariant z własnym serwerem Socket.IO jest przygotowany dla jednej instancji Node.js.
   Uruchomienie kilku instancji wymaga dodatkowej koordynacji Socket.IO.

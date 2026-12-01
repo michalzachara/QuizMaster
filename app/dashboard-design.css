@@ -1529,6 +1529,19 @@ html.violet .theme-switch {
   margin-top: 16px;
   color: var(--muted-foreground);
 }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) :is(.hero-visual, .studio-answer, .participants > span) {
+    animation: quiz-appear 220ms ease-out;
+  }
+  @keyframes quiz-appear {
+    from {
+      transform: translateY(4px);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+}
 .landing-tools-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

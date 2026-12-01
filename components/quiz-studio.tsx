@@ -5,7 +5,6 @@ import { useNotification } from "./notifications";
 import { quizErrors } from "@/lib/quiz-errors";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
 import {
   ArrowDown,
   ArrowUp,
@@ -412,10 +411,8 @@ export function QuizStudio({ id, initial }: { id?: string; initial: QuizInput })
             className="studio-answers"
           >
             {q.options.map((option, i) => (
-              <motion.div
+              <div
                 key={i}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
                 className={`studio-answer answer-tone-${i % 4} ${option.correct ? "is-correct" : ""}`}
               >
                 <div className="section-row">
@@ -465,7 +462,7 @@ export function QuizStudio({ id, initial }: { id?: string; initial: QuizInput })
                     Usuń
                   </button>
                 )}
-              </motion.div>
+              </div>
             ))}
           </div>
           {q.type !== "BOOLEAN" && q.options.length < 6 && (
