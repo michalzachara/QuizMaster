@@ -25,7 +25,10 @@ const orderedQuestions = {
 async function actor(): Promise<Actor> {
   const session = await auth();
   if (!session?.user?.id) throw new AppError("Zaloguj się, aby kontynuować.", 401);
-  const user = await database().user.findUnique({ where: { id: session.user.id } });
+  const user = await database().user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, email: true, name: true, role: true, sessionVersion: true },
+  });
   if (!user || user.sessionVersion !== session.user.sessionVersion)
     throw new AppError("Sesja wygasła. Zaloguj się ponownie.", 401);
   return user;
@@ -345,8 +348,9 @@ async function dispatch(request: Request, path: string[]) {
       return { id: quiz.id };
     }
   }
-  if (resource === "assignments" && id) {
+  if (resource === "assignments" && id && !action) {
     if (method === "POST") return startAttempt(user, id);
+    if (method !== "GET") throw new AppError("Niedozwolona metoda.", 405);
     const a = await db.assignment.findUnique({ where: { id } });
     if (!a) throw new AppError("Test nie istnieje.", 404);
     const active = await db.attempt.findFirst({
@@ -366,10 +370,11 @@ async function dispatch(request: Request, path: string[]) {
       timeLimitSeconds: a.timeLimitSeconds,
     };
   }
-  if (resource === "attempts" && id)
-    return method === "GET"
-      ? attemptState(user, id)
-      : answerAttempt(user, id, await readBody(request));
+  if (resource === "attempts" && id && !action) {
+    if (method === "GET") return attemptState(user, id);
+    if (method === "POST") return answerAttempt(user, id, await readBody(request));
+    throw new AppError("Niedozwolona metoda.", 405);
+  }
   if (resource === "games" && id === "join" && method === "POST") {
     const { pin } = z
       .object({ pin: z.string().regex(/^\d{6}$/) })
@@ -377,8 +382,11 @@ async function dispatch(request: Request, path: string[]) {
       .parse(await readBody(request));
     return joinGame(user, pin);
   }
-  if (resource === "games" && id)
-    return method === "GET" ? gameState(user, id) : gameCommand(user, id, await readBody(request));
+  if (resource === "games" && id && !action) {
+    if (method === "GET") return gameState(user, id);
+    if (method === "POST") return gameCommand(user, id, await readBody(request));
+    throw new AppError("Niedozwolona metoda.", 405);
+  }
   throw new AppError("Nie znaleziono operacji.", 404);
 }
 

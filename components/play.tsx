@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { io, type Socket } from "socket.io-client";
-import { motion } from "motion/react";
+import type { Socket } from "socket.io-client";
+import { watchGame } from "@/lib/watch-game";
 import { Clock, Trophy, Radio, ArrowRight, Check, Users, Sparkles, Zap } from "lucide-react";
 import { api, useResource } from "@/lib/client";
 import { Card } from "./ui/card";
@@ -343,13 +343,39 @@ export function LiveGame({ id }: { id: string }) {
       playSound(state.myPoints ? "success" : "error");
   }, [state]);
   const socketRef = useRef<Socket | null>(null);
+  const httpWatch = useRef<ReturnType<typeof watchGame<LiveState>> | null>(null);
   const questionRef = useRef(-2);
   useEffect(() => {
     let active = true;
     let socket: Socket | undefined;
+    function receive(next: LiveState) {
+      if (!active) return;
+      if (questionRef.current !== next.questionIndex) {
+        setSelected([]);
+        questionRef.current = next.questionIndex;
+      }
+      setState(next);
+      setConnected(true);
+      setError("");
+    }
+    if (process.env.NEXT_PUBLIC_LIVE_TRANSPORT === "http") {
+      const watch = watchGame<LiveState>(id, receive, (message) => {
+        setConnected(false);
+        setError(message);
+      });
+      httpWatch.current = watch;
+      return () => {
+        active = false;
+        watch.close();
+        httpWatch.current = null;
+      };
+    }
     async function connect() {
       try {
-        const { ticket } = await api<{ ticket: string }>("socket-ticket", "POST", {});
+        const [{ io }, { ticket }] = await Promise.all([
+          import("socket.io-client"),
+          api<{ ticket: string }>("socket-ticket", "POST", {}),
+        ]);
         if (!active) return;
         socket = io({ autoConnect: false, auth: { ticket }, reconnection: false });
         socketRef.current = socket;
@@ -360,14 +386,7 @@ export function LiveGame({ id }: { id: string }) {
             if (reply.error) setError(reply.error);
           });
         });
-        socket.on("state", (next: LiveState) => {
-          if (questionRef.current !== next.questionIndex) {
-            setSelected([]);
-            questionRef.current = next.questionIndex;
-          }
-          setState(next);
-          setError("");
-        });
+        socket.on("state", receive);
         socket.on("disconnect", () => {
           setConnected(false);
         });
@@ -389,24 +408,35 @@ export function LiveGame({ id }: { id: string }) {
     };
   }, [id]);
   async function command(action: string) {
-    if (!state || !socketRef.current || !connected) return;
+    if (!state || busy || !connected) return;
+    const body = {
+      action,
+      questionIndex: state.questionIndex,
+      ...(action === "answer" ? { selectedIds: selected } : {}),
+    };
+    const watch = httpWatch.current;
+    if (watch) {
+      setBusy(true);
+      try {
+        await api(`games/${id}`, "POST", body);
+        await watch.refresh();
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (!socketRef.current) return;
     setBusy(true);
     setError("");
-    socketRef.current.timeout(10000).emit(
-      "command",
-      {
-        action,
-        questionIndex: state.questionIndex,
-        ...(action === "answer"
-          ? { selectedIds: selected, questionIndex: state.questionIndex }
-          : {}),
-      },
-      (timeout: Error | null, reply: { error?: string }) => {
+    socketRef.current
+      .timeout(10000)
+      .emit("command", body, (timeout: Error | null, reply: { error?: string }) => {
         setBusy(false);
         if (timeout) setError("Brak potwierdzenia. Sprawdź stan rozgrywki przed ponowieniem.");
         else if (reply.error) setError(reply.error);
-      },
-    );
+      });
   }
   if (!state)
     return (
@@ -490,10 +520,10 @@ export function LiveGame({ id }: { id: string }) {
           </div>
           <div className="participants">
             {state.ranking.map((p) => (
-              <motion.span initial={{ scale: 0.8 }} animate={{ scale: 1 }} key={p.id}>
+              <span key={p.id}>
                 <span className="avatar">{p.name.slice(0, 1)}</span>
                 {p.name}
-              </motion.span>
+              </span>
             ))}
           </div>
           {state.host && (
@@ -594,7 +624,12 @@ export function LiveGame({ id }: { id: string }) {
         </Card>
       )}
       {state.host && (
-        <SessionName key={state.id} endpoint={`games/${state.id}/name`} current={state.title} />
+        <SessionName
+          key={state.id}
+          endpoint={`games/${state.id}/name`}
+          current={state.title}
+          onSaved={(title) => setState((game) => game && { ...game, title })}
+        />
       )}
       {state.status !== "WAITING" && (
         <LiveRanking

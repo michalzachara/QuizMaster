@@ -15,8 +15,7 @@ node --version
 npm --version
 ```
 
-Aplikacja wymaga trwałego procesu Node.js, ponieważ jeden serwer obsługuje zarówno
-strony, jak i rozgrywki przez Socket.IO. Sam hosting plików statycznych nie wystarczy.
+Aplikacja działa na Vercelu jako projekt Next.js lub na własnym serwerze Node.js.
 
 ## 2. Instalacja zależności
 
@@ -118,8 +117,7 @@ Otwórz [http://localhost:3100](http://localhost:3100).
 Przy ocenie szybkości korzystaj z tego trybu. Po zmianie kodu zatrzymaj serwer,
 ponownie wykonaj `npm run build` i uruchom `npm run start`.
 
-Używaj skryptów projektu, zamiast uruchamiać samo `next dev` lub `next start`:
-`server.ts` uruchamia też Socket.IO, niezbędne do rozgrywek na żywo.
+Lokalnie skrypty projektu uruchamiają również Socket.IO dla rozgrywek na żywo.
 
 ## 6. Pierwszy quiz
 
@@ -147,7 +145,17 @@ adres na obu urządzeniach. Podany adres IP to przykład — użyj własnego.
 Port musi być dostępny przez zaporę systemową. `localhost` na telefonie oznacza
 telefon, a nie komputer z serwerem.
 
-Na hostingu ustaw `AUTH_URL` na publiczny adres aplikacji z HTTPS.
+### Vercel
+
+1. W Vercelu wybierz **Add New → Project** i zaimportuj repozytorium z wersją zawierającą `vercel.json`. Wskaż katalog z `package.json`, preset **Next.js** i Node.js **24.x**. Projekt sam ustawia komendę budowania i generuje klienta Prisma.
+2. W **Environment Variables** ustaw `DATABASE_URL` na adres połączenia z poolingiem w Neon oraz `AUTH_SECRET` na stały, losowy sekret. Dla środowiska Production ustaw `AUTH_URL` na docelowy adres HTTPS aplikacji. Dla Preview pozostaw `AUTH_URL` puste, aby używać domeny danego podglądu, i podłącz oddzielną bazę testową.
+3. Na nowej bazie wykonaj `npm run db:migrate` z konfiguracją tej bazy. Wybierz **Deploy**. Po publikacji otwórz `/api/health` i sprawdź, czy pole `database` ma wartość `connected`.
+
+Na Vercelu aktywna karta pobiera stan gry przez HTTPS co około 2 sekundy. Oddanie odpowiedzi wysyła ją od razu. Serwer wylicza wynik i pilnuje limitu czasu. Ukrycie karty wstrzymuje cykliczne odczyty, a zakończenie gry je kończy.
+
+### Własny serwer Node.js
+
+Na własnym serwerze ustaw `AUTH_URL` na publiczny adres aplikacji z HTTPS.
 Serwer pośredniczący powinien przekazywać ruch HTTP oraz połączenia Socket.IO
 pod ścieżką `/socket.io/`, w tym WebSocket. Obecna konfiguracja zakłada jedną
 instancję serwera Node.js.
@@ -173,6 +181,8 @@ Na osobnej bazie testowej skonfiguruj i uruchom aplikację, a w drugim terminalu
 npx tsx scripts/check-flows.ts
 ```
 
+Dla wdrożenia z rozgrywkami przez HTTPS dodaj argument `--http`.
+
 Skrypt korzysta z `AUTH_URL` i bazy wskazanej w konfiguracji. Sprawdza m.in.
 rejestrację, uprawnienia, panel, testy i rozgrywkę na żywo. Tworzy tymczasowe konta
 oraz quizy i usuwa własne dane w bloku kończącym test. Nie przerywaj go w trakcie;
@@ -186,7 +196,7 @@ wymuszone zakończenie procesu może uniemożliwić sprzątanie danych.
 | Brak klienta Prisma                             | Uruchom `npx prisma generate`.                                                                                                              |
 | Brak tabel lub błąd migracji                    | Sprawdź adres bazy i wykonaj `npm run db:migrate`. Usuń niewypełniony przykładowy `DIRECT_URL`.                                             |
 | Brak połączenia z bazą                          | Sprawdź host, dane logowania, dostępność bazy i wymagania SSL dostawcy.                                                                     |
-| Logowanie lub dołączanie do gry nie działa      | `AUTH_URL` musi odpowiadać adresowi w przeglądarce. Uruchom aplikację przez skrypty projektu i sprawdź przekazywanie Socket.IO na hostingu. |
+| Logowanie lub dołączanie do gry nie działa      | Sprawdź domenę w `AUTH_URL` oraz odpowiedź z `/api/health`. Przy własnym serwerze sprawdź też przekazywanie Socket.IO. |
 | Strona jest wolna w trakcie pracy nad kodem     | Sprawdź działanie po `npm run build` i `npm run start`.                                                                                     |
 | Zmiany nie są widoczne w zwykłym trybie         | Zatrzymaj serwer, zbuduj aplikację ponownie i uruchom ją jeszcze raz.                                                                       |
 | Ulubione nie pojawiają się na drugim urządzeniu | Ulubione są zapisywane lokalnie dla konta w danej przeglądarce.                                                                             |

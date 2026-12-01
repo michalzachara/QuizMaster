@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run build",
+  "build": {
+    "env": { "QUIZMASTER_HTTP_LIVE": "1" }
+  }
+}
