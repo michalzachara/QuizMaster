@@ -1529,9 +1529,6 @@ html.violet .theme-switch {
   margin-top: 16px;
   color: var(--muted-foreground);
 }
-.landing-tools {
-  padding: 65px 0;
-}
 .landing-tools-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1654,9 +1651,6 @@ html.violet .theme-switch {
   }
   .landing-tool {
     padding: 24px;
-  }
-  .landing-tools {
-    padding: 40px 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

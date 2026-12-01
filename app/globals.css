@@ -2967,6 +2967,7 @@ td {
 }
 .how-section,
 .possibilities,
+.landing-tools,
 .faq-section {
   max-width: 1280px;
   margin: auto;
@@ -3437,6 +3438,7 @@ td {
   }
   .how-section,
   .possibilities,
+  .landing-tools,
   .faq-section {
     padding: 65px 28px;
   }
@@ -3603,6 +3605,7 @@ td {
   }
   .how-section,
   .possibilities,
+  .landing-tools,
   .faq-section {
     padding: 60px 22px;
   }
