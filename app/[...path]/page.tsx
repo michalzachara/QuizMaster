@@ -5,9 +5,9 @@ import { currentUser } from "@/lib/current-user";
 
 async function RoutePage({ params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
-  if ((path[0] === "login" || path[0] === "register") && (await currentUser()))
-    redirect("/dashboard");
-  return <Workspace />;
+  const me = await currentUser();
+  if ((path[0] === "login" || path[0] === "register") && me) redirect("/dashboard");
+  return <Workspace me={me} />;
 }
 
 export default function Page({ params }: { params: Promise<{ path: string[] }> }) {

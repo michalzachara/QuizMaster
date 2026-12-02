@@ -76,14 +76,11 @@ export function AssignmentShare({
         <span className="feature-icon violet">
           <LinkIcon />
         </span>
-        <span className="pill">NAUKA WE WŁASNYM RYTMIE</span>
       </div>
-      <h2>
-        Jeden link.
-        <br />
-        Wiele małych zwycięstw.
-      </h2>
-      <p className="muted">Ustaw okno rozpoczęcia i wyślij klasie gotowe wyzwanie.</p>
+      <h2>Test przez link</h2>
+      <p className="muted">
+        Wybierz, kiedy uczniowie mogą rozpocząć test, i udostępnij link klasie.
+      </p>
       <div className="assignment-duration">
         <Clock size={26} />
         <div>

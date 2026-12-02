@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "motion/react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -57,7 +54,8 @@ const faqs = [
   ],
 ];
 
-export function Landing() {
+export async function Landing() {
+  "use cache";
   return (
     <div className="landing landing-v2">
       <header className="landing-nav">
@@ -81,11 +79,7 @@ export function Landing() {
       </header>
       <main>
         <section className="hero">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="hero-copy"
-          >
+          <div className="hero-copy">
             <span className="pill">
               <span className="status-dot" /> MNIEJ NUDY. WIĘCEJ ODKRYĆ.
             </span>
@@ -110,14 +104,8 @@ export function Landing() {
               <Check size={18} /> Dla uczniów i nauczycieli <span>•</span> W przeglądarce, bez
               instalacji
             </div>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0, rotate: 3 }}
-            animate={{ opacity: 1, rotate: 0 }}
-            transition={{ duration: 0.6 }}
-            className="hero-visual"
-            aria-label="Interaktywny quiz demonstracyjny"
-          >
+          </div>
+          <div className="hero-visual" aria-label="Interaktywny quiz demonstracyjny">
             <div className="floating-tag">
               <Zap size={19} /> Ciekawość to supermoc
             </div>
@@ -132,7 +120,7 @@ export function Landing() {
             </div>
             <div className="orb orb-one" />
             <div className="orb orb-two" />
-          </motion.div>
+          </div>
         </section>
         <div className="capability-strip">
           <span>

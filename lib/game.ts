@@ -76,9 +76,7 @@ export function gameStateForUser(user: Actor, game: Awaited<ReturnType<typeof lo
     answered: !!answered,
     myAnswer: answered?.selectedIds ?? [],
     myPoints: answered?.score ?? null,
-    answeredCount: game.participants.filter((p) =>
-      p.answers.some((a) => a.questionIndex === game.questionIndex),
-    ).length,
+    answeredCount,
     maxScore: snapshot.questions.reduce((sum, question) => sum + question.points, 0),
     ranking: game.participants
       .map((p) => ({

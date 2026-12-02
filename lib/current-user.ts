@@ -8,6 +8,6 @@ export async function currentUser() {
   if (!session?.user?.id) return null;
   return database().user.findFirst({
     where: { id: session.user.id, sessionVersion: session.user.sessionVersion },
-    select: { id: true, name: true, role: true },
+    select: { id: true, name: true, email: true, role: true },
   });
 }

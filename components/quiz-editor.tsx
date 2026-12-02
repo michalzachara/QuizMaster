@@ -38,7 +38,7 @@ const newQuestion = (): QuizInput["questions"][number] => ({
 });
 
 export function QuizEditor({ id }: { id?: string }) {
-  const { data, error } = useResource<Quiz>(id ? `quizzes/${id}` : "me");
+  const { data, error } = useResource<Quiz>(id ? `quizzes/${id}` : null);
   if (id && error) return <p className="error">{error}</p>;
   if (id && !data) return <p>Ładowanie edytora…</p>;
   return (
@@ -127,27 +127,31 @@ export function QuizDetails({ id }: { id: string }) {
           <span className="feature-icon violet">
             <Radio />
           </span>
-          <h2>Wspólna energia. Na żywo.</h2>
+          <h2>Rozgrywka na żywo</h2>
           <p className="muted">
             Otwórz poczekalnię, udostępnij kod i poprowadź klasę przez kolejne pytania.
           </p>
-          <label>
-            Nazwa rozgrywki / klasa (opcjonalnie)
-            <Input
-              value={sessionName}
-              maxLength={120}
-              onChange={(e) => setSessionName(e.target.value)}
-              placeholder="Np. Klasa 3A — powtórka"
-            />
-          </label>
-          <Button
-            className="primary-button"
-            disabled={busy || !q.published}
-            onClick={() => run("games")}
+          <form
+            className="live-launch-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run("games");
+            }}
           >
-            Rozpocznij rozgrywkę <Radio size={18} />
-          </Button>
-          {!q.published && <small>Opublikuj quiz w edytorze, aby go udostępnić.</small>}
+            <label>
+              Nazwa rozgrywki / klasa (opcjonalnie)
+              <Input
+                value={sessionName}
+                maxLength={120}
+                onChange={(e) => setSessionName(e.target.value)}
+                placeholder="Np. Klasa 3A — powtórka"
+              />
+            </label>
+            <Button className="primary-button" disabled={busy || !q.published} type="submit">
+              Rozpocznij rozgrywkę <Radio size={18} />
+            </Button>
+            {!q.published && <small>Opublikuj quiz w edytorze, aby go udostępnić.</small>}
+          </form>
         </Card>
         <AssignmentShare
           id={id}
@@ -183,29 +187,33 @@ export function QuizDetails({ id }: { id: string }) {
       {q.assignments.length > 0 && (
         <section className="panel-section">
           <h2>Udostępnione testy</h2>
-          {q.assignments.map((a) => (
-            <Card className="session-row" key={a.id}>
-              <Link href={`/test/${a.id}`}>{a.sessionName} ↗</Link>
-              <span>
-                {Math.floor(a.timeLimitSeconds / 60)} min {a.timeLimitSeconds % 60} s ·{" "}
-                {a.maxAttempts} podejść ·{" "}
-                {a.closesAt
-                  ? `Rozpoczęcie do ${new Date(a.closesAt).toLocaleString("pl-PL")}`
-                  : "Bez terminu (starszy link)"}
-              </span>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  navigator.clipboard.writeText(`${window.location.origin}/test/${a.id}`).then(
-                    () => setMessage("Skopiowano link."),
-                    () => setMessage("Otwórz test i skopiuj adres."),
-                  )
-                }
-              >
-                Kopiuj link
-              </Button>
-            </Card>
-          ))}
+          <div className="session-list">
+            {q.assignments.map((a) => (
+              <Card className="session-row" key={a.id}>
+                <div className="shared-test-info">
+                  <Link href={`/test/${a.id}`}>{a.sessionName} ↗</Link>
+                  <small>
+                    {Math.floor(a.timeLimitSeconds / 60)} min {a.timeLimitSeconds % 60} s ·{" "}
+                    {a.maxAttempts} podejść ·{" "}
+                    {a.closesAt
+                      ? `Rozpoczęcie do ${new Date(a.closesAt).toLocaleString("pl-PL")}`
+                      : "Bez terminu (starszy link)"}
+                  </small>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    navigator.clipboard.writeText(`${window.location.origin}/test/${a.id}`).then(
+                      () => setMessage("Skopiowano link."),
+                      () => setMessage("Otwórz test i skopiuj adres."),
+                    )
+                  }
+                >
+                  Kopiuj link
+                </Button>
+              </Card>
+            ))}
+          </div>
         </section>
       )}
       <div className="danger-zone">

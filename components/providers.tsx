@@ -1,7 +1,6 @@
 "use client";
 
 import { ThemeProvider, useTheme } from "next-themes";
-import { MotionConfig } from "motion/react";
 import { Sun, Moon, Sparkles } from "lucide-react";
 import { Notifications } from "./notifications";
 import { useEffect } from "react";
@@ -34,12 +33,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       value={{ light: "light", dark: "dark", neon: "neon", violet: "light" }}
       enableSystem={false}
     >
-      <MotionConfig reducedMotion={prefs.animations ? "user" : "always"}>
-        <Notifications>
-          <ThemeMigration />
-          {children}
-        </Notifications>
-      </MotionConfig>
+      <Notifications>
+        <ThemeMigration />
+        {children}
+      </Notifications>
     </ThemeProvider>
   );
 }

@@ -588,6 +588,37 @@ select {
   transform: none;
   background: var(--accent);
 }
+.shared-test-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shared-test-info a {
+  font-weight: 650;
+}
+.session-row .shared-test-info small {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.shared-test-info + button,
+.session-name-form button {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+.live-launch-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.live-launch-form button {
+  justify-self: start;
+}
+.assignment-share .question-settings {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  margin-block: 0;
+}
 .empty {
   background: var(--card);
   border-style: solid;
@@ -1498,8 +1529,18 @@ html.violet .theme-switch {
   margin-top: 16px;
   color: var(--muted-foreground);
 }
-.landing-tools {
-  padding: 65px 0;
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) :is(.hero-visual, .studio-answer, .participants > span) {
+    animation: quiz-appear 220ms ease-out;
+  }
+  @keyframes quiz-appear {
+    from {
+      transform: translateY(4px);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
 }
 .landing-tools-grid {
   display: grid;
@@ -1624,9 +1665,6 @@ html.violet .theme-switch {
   .landing-tool {
     padding: 24px;
   }
-  .landing-tools {
-    padding: 40px 0;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .demo-card .example-options > button {
@@ -1645,6 +1683,10 @@ html.violet .theme-switch {
   padding: 0 8px;
   color: var(--muted-foreground);
   font-size: 14px;
+}
+.pagination button {
+  min-width: 44px;
+  min-height: 44px;
 }
 .results-board .table-wrap {
   overflow-x: auto;
@@ -1768,12 +1810,29 @@ html.violet .theme-switch {
     flex-wrap: wrap;
   }
   .pagination {
-    gap: 6px;
+    display: grid;
+    grid-template-columns: auto 1fr 1fr auto;
+    gap: 8px;
   }
   .pagination > span {
     order: -1;
-    width: 100%;
+    grid-column: 1 / -1;
+    padding-bottom: 4px;
     text-align: center;
+  }
+  .pagination button {
+    padding-inline: 4px;
+    min-width: 0;
+  }
+  .pagination button:is(:first-child, :last-child) {
+    width: 40px;
+  }
+  .session-row:has(.shared-test-info) {
+    display: grid;
+    gap: 14px;
+  }
+  .live-launch-form button {
+    justify-self: stretch;
   }
 }
 .session-name-form {
@@ -1789,5 +1848,11 @@ html.violet .theme-switch {
 }
 .session-name-form label {
   flex: 1;
-  min-width: 180px;
+  min-width: min(100%, 180px);
+}
+@media (max-width: 600px) {
+  .session-name-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
