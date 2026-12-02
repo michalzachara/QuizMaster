@@ -1,5 +1,9 @@
 # QuizMaster — opis projektu
 
+**[Otwórz QuizMaster w przeglądarce →](https://quiz-master-smoky-alpha.vercel.app/)**
+
+Przy pierwszym otwarciu aplikacja może potrzebować chwili, żeby się załadować.
+
 QuizMaster to aplikacja internetowa do tworzenia quizów, prowadzenia rozgrywek
 na żywo i udostępniania testów indywidualnych. Łączy panel nauczyciela z przestrzenią
 ucznia, automatycznym sprawdzaniem odpowiedzi oraz historią wyników.
