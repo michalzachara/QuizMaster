@@ -114,12 +114,12 @@ function AuthenticatedWorkspace({ path, me }: { path: string; me: Me }) {
       </div>
     );
   const links = [
-    { href: "/dashboard", label: "Mój panel", icon: LayoutDashboard },
+    { href: "/dashboard", label: "Mój panel", short: "Panel", icon: LayoutDashboard },
     ...(me.role === "TEACHER"
-      ? [{ href: "/quizzes", label: "Moje quizy", icon: BookOpen }]
-      : [{ href: "/join", label: "Dołącz do quizu", icon: Radio }]),
-    { href: "/history", label: "Historia i wyniki", icon: History },
-    { href: "/settings", label: "Ustawienia", icon: Settings },
+      ? [{ href: "/quizzes", label: "Moje quizy", short: "Quizy", icon: BookOpen }]
+      : [{ href: "/join", label: "Dołącz do quizu", short: "Dołącz", icon: Radio }]),
+    { href: "/history", label: "Historia i wyniki", short: "Historia", icon: History },
+    { href: "/settings", label: "Ustawienia", short: "Ustawienia", icon: Settings },
   ];
   return (
     <div className="workspace">
@@ -165,17 +165,11 @@ function AuthenticatedWorkspace({ path, me }: { path: string; me: Me }) {
                 <small>{me.role === "TEACHER" ? "Nauczyciel" : "Uczeń"}</small>
               </div>
             </div>
+            <div className="header-theme">
+              <ThemeSwitch />
+            </div>
           </div>
         </header>
-        <nav className="mobile-nav">
-          {links.map(({ href, label, icon: Icon }) => (
-            <Link href={href} key={href} title={label} aria-label={label}>
-              <Icon size={20} />
-              <span>{label}</span>
-            </Link>
-          ))}
-          <ThemeSwitch />
-        </nav>
         <main className="workspace-content">{content}</main>
         <footer className="workspace-footer">
           QuizMaster · Z ciekawości rodzi się wiedza.
@@ -184,6 +178,21 @@ function AuthenticatedWorkspace({ path, me }: { path: string; me: Me }) {
             {me.role === "TEACHER" ? "Nowy quiz" : "Dołącz do quizu"}
           </Link>
         </footer>
+        <nav className="mobile-nav" aria-label="Nawigacja panelu">
+          {links.map(({ href, label, short, icon: Icon }) => (
+            <Link
+              href={href}
+              key={href}
+              aria-label={label}
+              aria-current={
+                path === href ? "page" : path.startsWith(href + "/") ? "location" : undefined
+              }
+            >
+              <Icon size={20} aria-hidden="true" />
+              <span>{short}</span>
+            </Link>
+          ))}
+        </nav>
       </div>
     </div>
   );
