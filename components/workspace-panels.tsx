@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { logout } from "@/lib/logout";
 import { Pagination, usePagination } from "./pagination";
 import { QuizLibrary } from "./quiz-library";
 import { Plus, ArrowUpRight, BookOpen, Radio, Trophy, Users, ArrowRight } from "lucide-react";
@@ -372,7 +372,7 @@ export function Profile({ me, reload }: { me: Me; reload: () => void }) {
     try {
       await api("me", "PUT", { name, ...(password ? { password, currentPassword } : {}) });
       if (password) {
-        await signOut({ callbackUrl: "/login" });
+        await logout("/login");
         return;
       }
       setMessage("Zapisano zmiany.");
@@ -455,7 +455,7 @@ export function Profile({ me, reload }: { me: Me; reload: () => void }) {
             Typ konta został wybrany podczas rejestracji. Nauczyciel zarządza swoimi quizami, a
             uczeń ma dostęp do własnych wyników.
           </p>
-          <Button variant="outline" onClick={() => signOut({ callbackUrl: "/" })}>
+          <Button variant="outline" onClick={() => logout()}>
             Wyloguj się
           </Button>
         </Card>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { logout } from "@/lib/logout";
 import {
   LayoutDashboard,
   BookOpen,
@@ -146,7 +146,7 @@ function AuthenticatedWorkspace({ path, me }: { path: string; me: Me }) {
         </div>
         <div className="sidebar-bottom">
           <ThemeSwitch />
-          <Button variant="ghost" onClick={() => signOut({ callbackUrl: "/" })}>
+          <Button variant="ghost" onClick={() => logout()}>
             <LogOut size={17} /> Wyloguj
           </Button>
         </div>

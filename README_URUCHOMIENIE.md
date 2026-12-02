@@ -153,6 +153,8 @@ telefon, a nie komputer z serwerem.
 
 Na Vercelu aktywna karta pobiera stan gry przez HTTPS co około 2 sekundy. Oddanie odpowiedzi wysyła ją od razu. Serwer wylicza wynik i pilnuje limitu czasu. Ukrycie karty wstrzymuje cykliczne odczyty, a zakończenie gry je kończy.
 
+Jeśli wylogowanie na Vercelu prowadzi do `localhost:3100`, w **Settings → Environment Variables** ustaw produkcyjne `AUTH_URL` na publiczny adres HTTPS aplikacji. Usuń starsze `NEXTAUTH_URL`, jeśli wskazuje na localhost. Wykonaj **Redeploy** produkcyjnego wdrożenia. Pod `/api/auth/providers` pola `signinUrl` i `callbackUrl` powinny wtedy wskazywać domenę aplikacji.
+
 ### Własny serwer Node.js
 
 Na własnym serwerze ustaw `AUTH_URL` na publiczny adres aplikacji z HTTPS.
