@@ -37,9 +37,20 @@ export function teacher(user: Actor) {
   if (user.role !== "TEACHER") throw new AppError("Ta funkcja jest dostępna dla nauczyciela.", 403);
 }
 
+function publicOrigin(request: Request) {
+  if (process.env.VERCEL === "1") {
+    // Vercel forwards the domain the visitor opened, including preview and custom domains.
+    const url = new URL(request.url);
+    const host = request.headers.get("host")?.toLowerCase() ?? url.host;
+    const protocol = request.headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
+    return `${protocol}://${host}`;
+  }
+
+  return new URL(process.env.AUTH_URL || request.url).origin;
+}
+
 export function checkOrigin(request: Request) {
-  const expected = new URL(process.env.AUTH_URL || request.url).origin;
-  if (request.headers.get("origin") !== expected)
+  if (request.headers.get("origin") !== publicOrigin(request))
     throw new AppError("Niedozwolone źródło żądania.", 403);
 }
 
