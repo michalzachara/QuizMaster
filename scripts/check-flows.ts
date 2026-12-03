@@ -153,6 +153,13 @@ async function main() {
     const begun = await student(`/api/v1/assignments/${assigned.data.id}`, "POST", {});
     assert.equal(begun.status, 200);
     const attemptId = begun.data.id;
+    const ongoingHistory = await student("/api/v1/history");
+    const summary = ongoingHistory.data.attempts.find(
+      (attempt: { id: string }) => attempt.id === attemptId,
+    );
+    assert.equal(summary.title, "Klasa 2B — test");
+    assert.equal(summary.finished, false);
+    assert.equal(summary.score, null);
     const savedAssignment = await db.assignment.findUniqueOrThrow({
       where: { id: assigned.data.id },
     });
@@ -416,6 +423,11 @@ async function main() {
     const lastPage = await student("/api/v1/history?attemptPage=11");
     assert.equal(firstPage.data.pagination.attemptTotal, 105);
     assert.equal(firstPage.data.attempts.length, 10);
+    assert.ok(
+      firstPage.data.attempts.every(
+        (attempt: { title: string }) => attempt.title === "Klasa 3A — poprawa",
+      ),
+    );
     assert.equal(lastPage.data.attempts.length, 5);
     assert.ok(
       lastPage.data.attempts.every(

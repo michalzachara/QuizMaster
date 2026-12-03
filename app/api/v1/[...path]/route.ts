@@ -1,3 +1,4 @@
+import { attemptSummaries, gameSummaries } from "@/lib/activity-history";
 import { auth } from "@/auth";
 import { database } from "@/lib/db";
 import { AppError, checkOrigin, rateLimit, readBody, teacher, type Actor } from "@/lib/security";
@@ -137,6 +138,7 @@ async function dispatch(request: Request, path: string[]) {
       : [0, 0];
     const attemptPage = Math.min(requestedAttemptPage, Math.max(1, Math.ceil(attemptTotal / 10)));
     const gamePage = Math.min(requestedGamePage, Math.max(1, Math.ceil(gameTotal / 10)));
+    const pageSize = paged ? 10 : 100;
     const [quizzes, attempts, games] = await Promise.all([
       user.role === "TEACHER" && !paged
         ? db.quiz.findMany({
@@ -146,65 +148,14 @@ async function dispatch(request: Request, path: string[]) {
             take: 100,
           })
         : Promise.resolve([]),
-      libraryOnly
-        ? []
-        : db.attempt.findMany({
-            where: attemptWhere,
-            select: {
-              id: true,
-              score: true,
-              maxScore: true,
-              finishedAt: true,
-              deadline: true,
-              startedAt: true,
-              user: { select: { name: true } },
-              assignment: { select: { snapshot: true } },
-            },
-            orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-            take: paged ? 10 : 100,
-            skip: paged ? (attemptPage - 1) * 10 : 0,
-          }),
-      libraryOnly
-        ? []
-        : db.game.findMany({
-            where: gameWhere,
-            select: {
-              id: true,
-              pin: true,
-              status: true,
-              createdAt: true,
-              snapshot: true,
-              _count: { select: { participants: true } },
-            },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            take: paged ? 10 : 100,
-            skip: paged ? (gamePage - 1) * 10 : 0,
-          }),
+      libraryOnly ? [] : attemptSummaries(user, pageSize, (attemptPage - 1) * pageSize),
+      libraryOnly ? [] : gameSummaries(user, pageSize, (gamePage - 1) * pageSize),
     ]);
     return {
       pagination: paged ? { attemptPage, gamePage, attemptTotal, gameTotal } : null,
       quizzes,
-      attempts: attempts.map((a) => ({
-        id: a.id,
-        title:
-          (a.assignment.snapshot as unknown as Snapshot).sessionName ||
-          (a.assignment.snapshot as unknown as Snapshot).title,
-        name: a.user.name,
-        score: a.finishedAt || a.deadline <= new Date() ? a.score : null,
-        maxScore: a.maxScore,
-        finished: !!a.finishedAt || a.deadline <= new Date(),
-        startedAt: a.startedAt,
-      })),
-      games: games.map((g) => ({
-        id: g.id,
-        pin: g.pin,
-        title:
-          (g.snapshot as unknown as Snapshot).sessionName ||
-          (g.snapshot as unknown as Snapshot).title,
-        status: g.status,
-        createdAt: g.createdAt,
-        participants: g._count.participants,
-      })),
+      attempts,
+      games,
     };
   }
   if (
