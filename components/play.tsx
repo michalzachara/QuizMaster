@@ -418,8 +418,7 @@ export function LiveGame({ id }: { id: string }) {
     if (watch) {
       setBusy(true);
       try {
-        await api(`games/${id}`, "POST", body);
-        await watch.refresh();
+        await watch.command(body);
       } catch (e) {
         setError((e as Error).message);
       } finally {

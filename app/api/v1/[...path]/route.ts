@@ -398,7 +398,10 @@ async function dispatch(request: Request, path: string[]) {
   }
   if (resource === "games" && id && !action) {
     if (method === "GET") return gameState(user, id);
-    if (method === "POST") return gameCommand(user, id, await readBody(request));
+    if (method === "POST") {
+      await gameCommand(user, id, await readBody(request));
+      return { ok: true, state: await gameState(user, id) };
+    }
     throw new AppError("Niedozwolona metoda.", 405);
   }
   throw new AppError("Nie znaleziono operacji.", 404);

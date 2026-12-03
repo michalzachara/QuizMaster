@@ -292,12 +292,23 @@ async function main() {
     const otherSocket = await connect(other);
     const command = (connection: Awaited<ReturnType<typeof connect>>, body: object) =>
       connection.send(body);
-    assert.equal((await command(hostSocket, { action: "next" })).error, undefined);
-    assert.equal(
-      (await command(studentSocket, { action: "answer", questionIndex: 0, selectedIds: [correct] }))
-        .error,
-      undefined,
-    );
+    const opened = await command(hostSocket, { action: "next" });
+    assert.equal(opened.error, undefined);
+    if (process.argv.includes("--http")) {
+      assert.equal(opened.state.status, "QUESTION");
+      assert.equal(opened.state.host, true);
+    }
+    const answered = await command(studentSocket, {
+      action: "answer",
+      questionIndex: 0,
+      selectedIds: [correct],
+    });
+    assert.equal(answered.error, undefined);
+    if (process.argv.includes("--http")) {
+      assert.equal(answered.state.answered, true);
+      assert.equal(answered.state.host, false);
+      assert.deepEqual(answered.state.correctIds, []);
+    }
     assert.ok(
       (await command(studentSocket, { action: "answer", questionIndex: 0, selectedIds: [correct] }))
         .error,

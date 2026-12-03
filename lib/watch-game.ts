@@ -8,16 +8,27 @@ export function watchGame<T extends { status: string }>(
 ) {
   let closed = false;
   let finished = false;
+  let sending = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: AbortController | undefined;
+
+  function schedule(delay = 1250) {
+    clearTimeout(timer);
+    if (!closed && !finished && !sending && !document.hidden) timer = setTimeout(refresh, delay);
+  }
+
+  function accept(state: T) {
+    finished = state.status === "FINISHED";
+    receive(state);
+  }
 
   async function refresh() {
     clearTimeout(timer);
     pending?.abort();
-    if (closed) return;
+    if (closed || finished || sending || document.hidden) return;
     const controller = new AbortController();
     pending = controller;
-    let delay = 2000;
+    let delay;
     try {
       const state = await api<T>(
         `games/${id}`,
@@ -26,15 +37,13 @@ export function watchGame<T extends { status: string }>(
         AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       );
       if (controller.signal.aborted) return;
-      finished = state.status === "FINISHED";
-      receive(state);
+      accept(state);
     } catch (error) {
       if (controller.signal.aborted) return;
       delay = 5000;
       onError((error as Error).message);
     } finally {
-      if (!closed && !finished && !controller.signal.aborted && !document.hidden)
-        timer = setTimeout(refresh, delay);
+      if (!controller.signal.aborted) schedule(delay);
     }
   }
 
@@ -45,7 +54,23 @@ export function watchGame<T extends { status: string }>(
   document.addEventListener("visibilitychange", visibilityChanged);
   void refresh();
   return {
-    refresh,
+    async command(body: object) {
+      if (closed || sending) return;
+      sending = true;
+      clearTimeout(timer);
+      pending?.abort();
+      let nextPollDelay: number | undefined;
+      try {
+        const { state } = await api<{ state?: T }>(`games/${id}`, "POST", body);
+        if (closed) return;
+        // A tab can outlive a deployment and reach a server with the older response.
+        if (state) accept(state);
+        else nextPollDelay = 0;
+      } finally {
+        sending = false;
+        schedule(nextPollDelay);
+      }
+    },
     close() {
       closed = true;
       clearTimeout(timer);

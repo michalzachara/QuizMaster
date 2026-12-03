@@ -151,7 +151,7 @@ telefon, a nie komputer z serwerem.
 2. W **Environment Variables** ustaw `DATABASE_URL` na adres połączenia z poolingiem w Neon oraz `AUTH_SECRET` na stały, losowy sekret. Dla środowiska Production ustaw `AUTH_URL` na docelowy adres HTTPS aplikacji. Dla Preview pozostaw `AUTH_URL` puste, aby używać domeny danego podglądu, i podłącz oddzielną bazę testową.
 3. Na nowej bazie wykonaj `npm run db:migrate` z konfiguracją tej bazy. Wybierz **Deploy**. Po publikacji otwórz `/api/health` i sprawdź, czy pole `database` ma wartość `connected`.
 
-Na Vercelu aktywna karta pobiera stan gry przez HTTPS co około 2 sekundy. Oddanie odpowiedzi wysyła ją od razu. Serwer wylicza wynik i pilnuje limitu czasu. Ukrycie karty wstrzymuje cykliczne odczyty, a zakończenie gry je kończy.
+Na Vercelu serwer odsyła aktualny stan gry razem z potwierdzeniem akcji nauczyciela lub ucznia. Pozostałe aktywne karty ponawiają odczyt 1,25 sekundy po poprzedniej odpowiedzi. Serwer wylicza wynik i pilnuje limitu czasu. Ukrycie karty wstrzymuje cykliczne odczyty, a zakończenie gry je kończy.
 
 Jeśli wylogowanie na Vercelu prowadzi do `localhost:3100`, w **Settings → Environment Variables** ustaw produkcyjne `AUTH_URL` na publiczny adres HTTPS aplikacji. Usuń starsze `NEXTAUTH_URL`, jeśli wskazuje na localhost. Wykonaj **Redeploy** produkcyjnego wdrożenia. Pod `/api/auth/providers` pola `signinUrl` i `callbackUrl` powinny wtedy wskazywać domenę aplikacji.
 
