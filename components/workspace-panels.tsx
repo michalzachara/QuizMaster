@@ -2,19 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { logout } from "@/lib/logout";
 import { Pagination, usePagination } from "./pagination";
 import { QuizLibrary } from "./quiz-library";
 import { Plus, ArrowUpRight, BookOpen, Radio, Trophy, Users, ArrowRight } from "lucide-react";
-import { api, useResource, type Me } from "@/lib/client";
+import { useResource, type Me } from "@/lib/client";
 import { Card } from "./ui/card";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-
-import { parseJoinCode } from "@/lib/join-code";
 import { DashboardInsights } from "./dashboard-insights";
-import { PreferencesPanel } from "./preferences-panel";
 
 type DashboardData = {
   pagination: {
@@ -60,7 +53,11 @@ export function Dashboard({ me, view }: { me: Me; view: string }) {
   const [attemptPage, setAttemptPage] = useState(1);
   const [gamePage, setGamePage] = useState(1);
   const { data, error } = useResource<DashboardData>(
-    view === "history" ? `history?attemptPage=${attemptPage}&gamePage=${gamePage}` : "dashboard",
+    view === "history"
+      ? `history?attemptPage=${attemptPage}&gamePage=${gamePage}`
+      : view === "quizzes"
+        ? "dashboard?view=library"
+        : "dashboard",
   );
   const attemptPages = usePagination(data?.attempts.length ?? 0);
   const gamePages = usePagination(data?.games.length ?? 0);
@@ -276,194 +273,6 @@ export function Dashboard({ me, view }: { me: Me; view: string }) {
             />
           </section>
         </>
-      )}
-    </>
-  );
-}
-
-export function Join({ me }: { me: Me }) {
-  const [pin, setPin] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : parseJoinCode(new URLSearchParams(window.location.search).get("pin") || "") || "",
-  );
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const router = useRouter();
-  return (
-    <div className="join-wrap">
-      <Card className="join-card">
-        <span className="feature-icon violet">
-          <Radio size={32} />
-        </span>
-        <span className="eyebrow">ZAGRAJMY RAZEM</span>
-        <h1>
-          Jeden kod.
-          <br />
-          Wspólna przygoda.
-        </h1>
-        <p className="muted">Wpisz 6-cyfrowy kod wyświetlony przez nauczyciela.</p>
-        <form
-          className="stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError("");
-            try {
-              const g = await api<{ id: string }>("games/join", "POST", { pin });
-              router.push(`/live/${g.id}`);
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Input
-            aria-label="Kod rozgrywki"
-            className="pin-input"
-            inputMode="numeric"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            placeholder="000000"
-            autoComplete="one-time-code"
-            onPaste={(e) => {
-              e.preventDefault();
-              const code = parseJoinCode(e.clipboardData.getData("text"));
-              if (code) {
-                setPin(code);
-                setError("");
-              } else setError("Wklej sześciocyfrowy kod lub link do rozgrywki z kodem.");
-            }}
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-            required
-          />
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <Button type="submit" className="primary-button" disabled={busy || me.role !== "STUDENT"}>
-            {busy ? "Dołączamy…" : "Dołącz do rozgrywki"}
-            <ArrowRight size={18} />
-          </Button>
-          {me.role !== "STUDENT" && (
-            <p>To widok ucznia. Rozgrywkę nauczyciela uruchom z biblioteki quizów.</p>
-          )}
-        </form>
-        <small>
-          Uczestniczysz jako <strong>{me.name}</strong>.
-        </small>
-      </Card>
-    </div>
-  );
-}
-
-export function Profile({ me, reload }: { me: Me; reload: () => void }) {
-  const [name, setName] = useState(me.name),
-    [password, setPassword] = useState(""),
-    [currentPassword, setCurrent] = useState(""),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function save() {
-    setBusy(true);
-    setMessage("");
-    try {
-      await api("me", "PUT", { name, ...(password ? { password, currentPassword } : {}) });
-      if (password) {
-        await logout("/login");
-        return;
-      }
-      setMessage("Zapisano zmiany.");
-      reload();
-    } catch (e) {
-      setMessage((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">PO TWOJEMU</span>
-          <h1>Ustawienia konta</h1>
-          <p className="muted">Twoje dane i bezpieczeństwo w jednym miejscu.</p>
-        </div>
-      </div>
-      <PreferencesPanel />
-      <div className="settings-grid">
-        <Card>
-          <h2>Twój profil</h2>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save();
-            }}
-          >
-            <label>
-              Imię i nazwisko
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                minLength={2}
-                maxLength={60}
-                required
-              />
-            </label>
-            <label>
-              E-mail
-              <Input value={me.email} disabled />
-            </label>
-            <p>
-              <span className="badge">{me.role === "TEACHER" ? "Nauczyciel" : "Uczeń"}</span>
-            </p>
-            <h3>Zmiana hasła</h3>
-            <label>
-              Obecne hasło
-              <Input
-                type="password"
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrent(e.target.value)}
-              />
-            </label>
-            <label>
-              Nowe hasło
-              <Input
-                type="password"
-                autoComplete="new-password"
-                minLength={10}
-                maxLength={128}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <small>
-                Pozostaw puste, jeśli nie zmieniasz hasła. Zmiana hasła wyloguje wszystkie sesje.
-              </small>
-            </label>
-            <Button type="submit" disabled={busy} className="primary-button">
-              Zapisz zmiany
-            </Button>
-          </form>
-        </Card>
-        <Card>
-          <h2>Twoje konto</h2>
-          <p className="muted">
-            Typ konta został wybrany podczas rejestracji. Nauczyciel zarządza swoimi quizami, a
-            uczeń ma dostęp do własnych wyników.
-          </p>
-          <Button variant="outline" onClick={() => logout()}>
-            Wyloguj się
-          </Button>
-        </Card>
-      </div>
-      {message && (
-        <p role="status" className="notice">
-          {message}
-        </p>
       )}
     </>
   );

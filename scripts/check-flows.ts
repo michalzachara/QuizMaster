@@ -353,6 +353,11 @@ async function main() {
     assert.equal(teacherDashboard.status, 200);
     assert.equal(studentDashboard.status, 200);
     assert.ok(teacherDashboard.data.quizzes.some((quiz: { id: string }) => quiz.id === quizId));
+    const library = await teacher("/api/v1/dashboard?view=library");
+    assert.equal(library.status, 200);
+    assert.deepEqual(library.data.quizzes, teacherDashboard.data.quizzes);
+    assert.deepEqual(library.data.attempts, []);
+    assert.deepEqual(library.data.games, []);
     assert.deepEqual(studentDashboard.data.quizzes, []);
     assert.ok(
       studentDashboard.data.attempts.some((attempt: { id: string }) => attempt.id === attemptId),

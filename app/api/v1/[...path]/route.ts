@@ -117,6 +117,7 @@ async function dispatch(request: Request, path: string[]) {
   if ((resource === "dashboard" || resource === "history") && method === "GET") {
     const paged = resource === "history";
     const query = new URL(request.url).searchParams;
+    const libraryOnly = !paged && query.get("view") === "library";
     const pageInput = z.coerce.number().int().min(1).max(100000).default(1);
     const requestedAttemptPage = pageInput.parse(query.get("attemptPage") ?? undefined);
     const requestedGamePage = pageInput.parse(query.get("gamePage") ?? undefined);
@@ -145,27 +146,40 @@ async function dispatch(request: Request, path: string[]) {
             take: 100,
           })
         : Promise.resolve([]),
-      db.attempt.findMany({
-        where: attemptWhere,
-        include: { user: { select: { name: true } }, assignment: { select: { snapshot: true } } },
-        orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-        take: paged ? 10 : 100,
-        skip: paged ? (attemptPage - 1) * 10 : 0,
-      }),
-      db.game.findMany({
-        where: gameWhere,
-        select: {
-          id: true,
-          pin: true,
-          status: true,
-          createdAt: true,
-          snapshot: true,
-          _count: { select: { participants: true } },
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: paged ? 10 : 100,
-        skip: paged ? (gamePage - 1) * 10 : 0,
-      }),
+      libraryOnly
+        ? []
+        : db.attempt.findMany({
+            where: attemptWhere,
+            select: {
+              id: true,
+              score: true,
+              maxScore: true,
+              finishedAt: true,
+              deadline: true,
+              startedAt: true,
+              user: { select: { name: true } },
+              assignment: { select: { snapshot: true } },
+            },
+            orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+            take: paged ? 10 : 100,
+            skip: paged ? (attemptPage - 1) * 10 : 0,
+          }),
+      libraryOnly
+        ? []
+        : db.game.findMany({
+            where: gameWhere,
+            select: {
+              id: true,
+              pin: true,
+              status: true,
+              createdAt: true,
+              snapshot: true,
+              _count: { select: { participants: true } },
+            },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: paged ? 10 : 100,
+            skip: paged ? (gamePage - 1) * 10 : 0,
+          }),
     ]);
     return {
       pagination: paged ? { attemptPage, gamePage, attemptTotal, gameTotal } : null,

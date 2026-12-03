@@ -33,10 +33,10 @@ const AuthScreen = dynamic(() => import("./auth-screen").then((module) => module
 const Dashboard = dynamic(() => import("./workspace-panels").then((module) => module.Dashboard), {
   loading: LoadingView,
 });
-const Join = dynamic(() => import("./workspace-panels").then((module) => module.Join), {
+const Join = dynamic(() => import("./join-game").then((module) => module.Join), {
   loading: LoadingView,
 });
-const Profile = dynamic(() => import("./workspace-panels").then((module) => module.Profile), {
+const Profile = dynamic(() => import("./profile").then((module) => module.Profile), {
   loading: LoadingView,
 });
 const QuizEditor = dynamic(() => import("./quiz-editor").then((module) => module.QuizEditor), {
