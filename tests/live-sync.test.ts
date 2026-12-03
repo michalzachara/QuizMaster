@@ -43,39 +43,39 @@ test("a failed game does not block other rooms and room switches skip old data",
 });
 
 test("shared game data keeps each student's answer private and checks membership", () => {
-  const game = {
+  const game: NonNullable<Parameters<typeof gameStateForUser>[1]> = {
     id: "game",
     pin: "123456",
     status: "QUESTION",
     questionIndex: 0,
     deadline: new Date(Date.now() + 30000),
-    quiz: { ownerId: "teacher" },
-    snapshot: {
-      title: "Quiz",
-      questions: [
-        {
-          id: "q",
-          text: "Question",
-          type: "SINGLE",
-          seconds: 30,
-          points: 1000,
-          options: [
-            { id: "yes", text: "Yes", correct: true },
-            { id: "no", text: "No", correct: false },
-          ],
-        },
+    ownerId: "teacher",
+    title: "Quiz",
+    totalQuestions: 1,
+    maxScore: 1000,
+    question: {
+      id: "q",
+      text: "Question",
+      type: "SINGLE",
+      seconds: 30,
+      points: 1000,
+      options: [
+        { id: "yes", text: "Yes", correct: true },
+        { id: "no", text: "No", correct: false },
       ],
     },
     participants: [
       {
         id: "p1",
         userId: "one",
-        user: { name: "One" },
-        answers: [{ questionIndex: 0, selectedIds: ["yes"], score: 900 }],
+        name: "One",
+        selectedIds: ["yes"],
+        points: 900,
+        total: 900,
       },
-      { id: "p2", userId: "two", user: { name: "Two" }, answers: [] },
+      { id: "p2", userId: "two", name: "Two", selectedIds: null, points: null, total: 0 },
     ],
-  } as unknown as NonNullable<Parameters<typeof gameStateForUser>[1]>;
+  };
   const student = (id: string) => ({
     id,
     name: id,
@@ -91,7 +91,8 @@ test("shared game data keeps each student's answer private and checks membership
   assert.ok(second.question?.options.every((option) => !("correct" in option)));
   assert.throws(() => gameStateForUser(student("outsider"), game), /dostępu/);
   assert.equal(second.allAnswered, false);
-  game.participants[1].answers.push({ questionIndex: 0, selectedIds: ["no"], score: 0 });
+  game.participants[1].selectedIds = ["no"];
+  game.participants[1].points = 0;
   const completed = gameStateForUser(student("two"), game);
   assert.equal(completed.allAnswered, true);
   assert.equal(completed.status, "RESULTS");

@@ -6,35 +6,71 @@ import { z } from "zod";
 export async function joinGame(user: Actor, pin: string) {
   await rateLimit(`join:${user.id}`, 15);
   if (user.role !== "STUDENT") throw new AppError("Dołącz z konta ucznia.", 403);
-  const game = await database().game.findUnique({ where: { pin } });
-  if (!game) throw new AppError("Nie znaleziono rozgrywki.", 404);
   return database().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Game" WHERE id=${game.id} FOR UPDATE`;
-    const current = await tx.game.findUniqueOrThrow({ where: { id: game.id } });
-    const existing = await tx.participant.findUnique({
-      where: { gameId_userId: { gameId: game.id, userId: user.id } },
-    });
-    if (!existing && current.status !== "WAITING")
-      throw new AppError("Rozgrywka już trwa. Dołączanie jest zamknięte.", 409);
-    if (!existing) await tx.participant.create({ data: { gameId: game.id, userId: user.id } });
+    const [game] = await tx.$queryRaw<{ id: string; status: string }[]>`
+      SELECT id, status::text FROM "Game" WHERE pin = ${pin} FOR UPDATE`;
+    if (!game) throw new AppError("Nie znaleziono rozgrywki.", 404);
+    if (game.status === "WAITING") {
+      await tx.participant.createMany({
+        data: [{ gameId: game.id, userId: user.id }],
+        skipDuplicates: true,
+      });
+    } else {
+      const existing = await tx.participant.findUnique({
+        where: { gameId_userId: { gameId: game.id, userId: user.id } },
+        select: { id: true },
+      });
+      if (!existing) throw new AppError("Rozgrywka już trwa. Dołączanie jest zamknięte.", 409);
+    }
     return { id: game.id };
   });
 }
 
+type Room = {
+  id: string;
+  pin: string;
+  ownerId: string;
+  title: string;
+  status: string;
+  questionIndex: number;
+  deadline: Date | null;
+  question: Snapshot["questions"][number] | null;
+  totalQuestions: number;
+  maxScore: number;
+  participants: {
+    id: string;
+    userId: string;
+    name: string;
+    selectedIds: string[] | null;
+    points: number | null;
+    total: number;
+  }[];
+};
+
 export async function loadGame(id: string) {
-  return database().game.findUnique({
-    where: { id },
-    include: {
-      quiz: { select: { ownerId: true } },
-      participants: {
-        include: {
-          user: { select: { name: true } },
-          answers: { select: { questionIndex: true, selectedIds: true, score: true } },
-        },
-        orderBy: { joinedAt: "asc" },
-      },
-    },
-  });
+  // Read one consistent snapshot, including only the question currently on screen.
+  const [room] = await database().$queryRaw<Room[]>`
+    SELECT g.id, g.pin, q."ownerId", g.status::text, g."questionIndex", g.deadline,
+           COALESCE(NULLIF(g.snapshot->>'sessionName', ''), g.snapshot->>'title') AS title,
+           CASE WHEN g."questionIndex" >= 0
+                THEN g.snapshot->'questions'->(g."questionIndex") END AS question,
+           jsonb_array_length(g.snapshot->'questions') AS "totalQuestions",
+           (SELECT COALESCE(SUM((item->>'points')::int), 0)::float8
+              FROM jsonb_array_elements(g.snapshot->'questions') AS item) AS "maxScore",
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object(
+               'id', p.id, 'userId', p."userId", 'name', u.name,
+               'selectedIds', a."selectedIds", 'points', a.score,
+               'total', (SELECT COALESCE(SUM(score), 0) FROM "LiveAnswer" WHERE "participantId" = p.id)
+             ) ORDER BY p."joinedAt", p.id)
+             FROM "Participant" p
+             JOIN "User" u ON u.id = p."userId"
+             LEFT JOIN "LiveAnswer" a ON a."participantId" = p.id AND a."questionIndex" = g."questionIndex"
+             WHERE p."gameId" = g.id
+           ), '[]'::jsonb) AS participants
+    FROM "Game" g JOIN "Quiz" q ON q.id = g."quizId"
+    WHERE g.id = ${id}`;
+  return room ?? null;
 }
 
 export async function gameState(user: Actor, id: string) {
@@ -43,29 +79,25 @@ export async function gameState(user: Actor, id: string) {
 
 export function gameStateForUser(user: Actor, game: Awaited<ReturnType<typeof loadGame>>) {
   if (!game) throw new AppError("Nie znaleziono rozgrywki.", 404);
-  const host = game.quiz.ownerId === user.id && user.role === "TEACHER";
+  const host = game.ownerId === user.id && user.role === "TEACHER";
   const me = game.participants.find((p) => p.userId === user.id);
   if (!host && !me) throw new AppError("Nie masz dostępu do tej rozgrywki.", 403);
-  const snapshot = game.snapshot as unknown as Snapshot;
-  const q = snapshot.questions[game.questionIndex];
-  const answeredCount = game.participants.filter((p) =>
-    p.answers.some((a) => a.questionIndex === game.questionIndex),
-  ).length;
+  const q = game.question;
+  const answeredCount = game.participants.filter((p) => p.points !== null).length;
   const allAnswered = game.participants.length > 0 && answeredCount === game.participants.length;
   const status =
     game.status === "QUESTION" && (allAnswered || (game.deadline && game.deadline <= new Date()))
       ? "RESULTS"
       : game.status;
-  const answered = me?.answers.find((a) => a.questionIndex === game.questionIndex);
   return {
     id: game.id,
     pin: game.pin,
-    title: snapshot.sessionName || snapshot.title,
+    title: game.title,
     allAnswered,
     host,
     status,
     questionIndex: game.questionIndex,
-    totalQuestions: snapshot.questions.length,
+    totalQuestions: game.totalQuestions,
     deadline: game.deadline,
     serverTime: Date.now(),
     question: q ? publicQuestion(q) : null,
@@ -73,17 +105,17 @@ export function gameStateForUser(user: Actor, game: Awaited<ReturnType<typeof lo
       q && (status === "RESULTS" || status === "FINISHED")
         ? q.options.filter((o) => o.correct).map((o) => o.id)
         : [],
-    answered: !!answered,
-    myAnswer: answered?.selectedIds ?? [],
-    myPoints: answered?.score ?? null,
+    answered: me?.points != null,
+    myAnswer: me?.selectedIds ?? [],
+    myPoints: me?.points ?? null,
     answeredCount,
-    maxScore: snapshot.questions.reduce((sum, question) => sum + question.points, 0),
+    maxScore: game.maxScore,
     ranking: game.participants
       .map((p) => ({
         id: p.id,
-        name: p.user.name,
+        name: p.name,
         me: p.userId === user.id,
-        score: p.answers.reduce((sum, a) => sum + a.score, 0),
+        score: p.total,
       }))
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)),
   };

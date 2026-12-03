@@ -238,7 +238,15 @@ async function main() {
     assert.equal(game.status, 200);
     const gameId = game.data.id;
     const gameRow = await db.game.findUniqueOrThrow({ where: { id: gameId } });
-    await student("/api/v1/games/join", "POST", { pin: gameRow.pin });
+    const emptyRoom = await teacher(`/api/v1/games/${gameId}`);
+    assert.equal(emptyRoom.data.question, null);
+    assert.deepEqual(emptyRoom.data.ranking, []);
+    const joined = await Promise.all([
+      student("/api/v1/games/join", "POST", { pin: gameRow.pin }),
+      student("/api/v1/games/join", "POST", { pin: gameRow.pin }),
+    ]);
+    assert.ok(joined.every((reply) => reply.status === 200 && reply.data.id === gameId));
+    assert.equal(await db.participant.count({ where: { gameId } }), 1);
     await other("/api/v1/games/join", "POST", { pin: gameRow.pin });
     assert.equal(
       (await student(`/api/v1/games/${gameId}`, "POST", { action: "next" })).status,
@@ -294,6 +302,7 @@ async function main() {
       connection.send(body);
     const opened = await command(hostSocket, { action: "next" });
     assert.equal(opened.error, undefined);
+    assert.equal((await student("/api/v1/games/join", "POST", { pin: gameRow.pin })).status, 200);
     if (process.argv.includes("--http")) {
       assert.equal(opened.state.status, "QUESTION");
       assert.equal(opened.state.host, true);
