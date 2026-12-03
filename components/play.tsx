@@ -497,22 +497,24 @@ export function LiveGame({ id }: { id: string }) {
             >
               {copied === "code" ? "Kod skopiowany ✓" : "Kopiuj kod"}
             </Button>
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigator.clipboard
-                  .writeText(`${window.location.origin}/join?pin=${state.pin}`)
-                  .then(
-                    () => {
-                      setCopied("link");
-                      setError("");
-                    },
-                    () => setError("Skopiuj kod widoczny na ekranie."),
-                  )
-              }
-            >
-              {copied === "link" ? "Link skopiowany ✓" : "Kopiuj link do rozgrywki"}
-            </Button>
+            {state.host && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(`${window.location.origin}/join?pin=${state.pin}`)
+                    .then(
+                      () => {
+                        setCopied("link");
+                        setError("");
+                      },
+                      () => setError("Skopiuj kod widoczny na ekranie."),
+                    )
+                }
+              >
+                {copied === "link" ? "Link skopiowany ✓" : "Kopiuj link do rozgrywki"}
+              </Button>
+            )}
           </div>
           <div className="participant-count">
             <Users size={19} />
